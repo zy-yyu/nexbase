@@ -72,6 +72,7 @@ model User {
   department Department? @relation(fields: [departmentId], references: [id])
   roles      UserRole[]
   auditLogs  AuditLog[]
+  sessions   Session[]
 
   @@unique([tenantId, email])
   @@index([tenantId, departmentId])
@@ -177,4 +178,23 @@ model AuditLog {
   @@index([tenantId, createdAt])
   @@index([userId])
   @@map("audit_logs")
+}
+
+// 会话表：令牌以哈希形式存储，支持主动撤销
+model Session {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique @map("token_hash")
+  userId    String    @map("user_id")
+  tenantId  String    @map("tenant_id")
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  ip        String?
+  userAgent String?   @map("user_agent")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
 }
