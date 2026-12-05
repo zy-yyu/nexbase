@@ -55,6 +55,7 @@ model Tenant {
   workflowDefinitions WorkflowDefinition[]
   workflowInstances   WorkflowInstance[]
   serviceItems        ServiceItem[]
+  knowledgeDocuments  KnowledgeDocument[]
 
   @@map("tenants")
 }
@@ -359,5 +360,37 @@ model ServiceItem {
   @@unique([tenantId, code])
   @@index([tenantId, status, sort])
   @@map("service_items")
+}
+
+// 知识库文档：制度、办法、常见问题的原文
+model KnowledgeDocument {
+  id        String   @id @default(cuid())
+  tenantId  String   @map("tenant_id")
+  title     String
+  category  String?
+  content   String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  tenant Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  chunks KnowledgeChunk[]
+
+  @@index([tenantId])
+  @@map("knowledge_documents")
+}
+
+// 文档切片：检索的最小单位
+model KnowledgeChunk {
+  id         String @id @default(cuid())
+  tenantId   String @map("tenant_id")
+  documentId String @map("document_id")
+  seq        Int
+  content    String
+
+  document KnowledgeDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([documentId])
+  @@map("knowledge_chunks")
 }
 
