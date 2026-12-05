@@ -97,8 +97,7 @@ export default function Home() {
               2027 赛季版 · 持续迭代中
             </p>
             <h1 className="mt-7 max-w-3xl text-balance text-4xl font-semibold leading-[1.15] tracking-tight md:text-6xl">
-              一套底座，
-              <span className="bg-gradient-to-r from-sky-300 to-emerald-300 bg-clip-text text-transparent">
+              一套底座，<span className="inline-block bg-gradient-to-r from-sky-300 to-emerald-300 bg-clip-text text-transparent">
                 跑通每一个场景
               </span>
             </h1>
@@ -238,7 +237,7 @@ export default function Home() {
         <section className="bg-[#060c19] py-20 text-white">
           <div className="mx-auto flex max-w-6xl flex-col gap-8 px-6 md:flex-row md:items-end md:justify-between">
             <div>
-              <h2 className="max-w-xl text-3xl font-semibold tracking-tight">
+              <h2 className="max-w-xl text-balance text-3xl font-semibold tracking-tight">
                 底座不是终点，第一个场景才是
               </h2>
               <p className="mt-3 max-w-lg text-sm leading-7 text-white/60">
@@ -248,7 +247,7 @@ export default function Home() {
             </div>
             <a
               href="#scenarios"
-              className="inline-flex shrink-0 items-center gap-2 rounded-full border border-white/20 px-6 py-3 text-sm text-white/85 transition-colors hover:bg-white/10"
+              className="inline-flex w-fit shrink-0 items-center gap-2 self-start rounded-full border border-white/20 px-6 py-3 text-sm text-white/85 transition-colors hover:bg-white/10 md:self-auto"
             >
               查看场景模块
               <span aria-hidden="true">→</span>
