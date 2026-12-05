@@ -1,5 +1,4 @@
 import { prisma } from "@/lib/db";
-import { normalize, tokenize } from "./chunker";
 import { searchKnowledge, type RetrievedChunk } from "./retrieval";
 
 export type Citation = {
@@ -16,24 +15,6 @@ export type AnswerResult = {
 
 const SYSTEM_PROMPT = `你是校园办事助手。只能依据提供的资料回答，不得编造。
 回答要简短、直接给出办理步骤或时限。如果资料中没有答案，明确说"资料中没有相关内容"，并建议咨询对应部门。`;
-
-function extractSentences(chunk: string, query: string, max = 2): string[] {
-  const sentences = chunk
-    .split(/(?<=[。！？；])|\n/)
-    .map((item) => item.trim())
-    .filter((item) => item.length >= 8);
-
-  const tokens = tokenize(query);
-
-  return sentences
-    .map((sentence) => ({
-      sentence,
-      hits: tokens.filter((token) => normalize(sentence).includes(token)).length,
-    }))
-    .sort((a, b) => b.hits - a.hits)
-    .slice(0, max)
-    .map((item) => item.sentence);
-}
 
 async function callLLM(question: string, chunks: RetrievedChunk[]): Promise<string | null> {
   const apiKey = process.env.AI_API_KEY;
