@@ -43,10 +43,19 @@ export async function createSession(
   });
 
   const store = await cookies();
+  // 纯 HTTP 部署（用 IP 访问）时必须关掉 Secure，否则浏览器会丢弃 Cookie。
+  // 配好 HTTPS 后把 COOKIE_SECURE 设为 true。
+  const secure =
+    process.env.COOKIE_SECURE === "true"
+      ? true
+      : process.env.COOKIE_SECURE === "false"
+        ? false
+        : process.env.NODE_ENV === "production";
+
   store.set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure,
     path: "/",
     maxAge: SESSION_TTL_SECONDS,
   });
