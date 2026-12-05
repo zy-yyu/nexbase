@@ -50,8 +50,10 @@ model Tenant {
   users           User[]
   departments     Department[]
   roles           Role[]
-  auditLogs       AuditLog[]
-  formDefinitions FormDefinition[]
+  auditLogs           AuditLog[]
+  formDefinitions     FormDefinition[]
+  workflowDefinitions WorkflowDefinition[]
+  workflowInstances   WorkflowInstance[]
 
   @@map("tenants")
 }
@@ -74,6 +76,10 @@ model User {
   roles      UserRole[]
   auditLogs  AuditLog[]
   sessions   Session[]
+
+  initiatedWorkflows WorkflowInstance[] @relation("Initiator")
+  assignedTasks      WorkflowTask[]
+  workflowLogs       WorkflowLog[]
 
   @@unique([tenantId, email])
   @@index([tenantId, departmentId])
@@ -225,3 +231,105 @@ model FormDefinition {
   @@index([tenantId, status])
   @@map("form_definitions")
 }
+
+enum WorkflowStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum InstanceStatus {
+  RUNNING
+  APPROVED
+  REJECTED
+  CANCELED
+}
+
+enum TaskStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELED
+}
+
+// 流程定义：nodes �?edges 组成有向图，节点类型�?start / approval / end
+model WorkflowDefinition {
+  id          String         @id @default(cuid())
+  tenantId    String         @map("tenant_id")
+  code        String
+  name        String
+  description String?
+  version     Int            @default(1)
+  status      WorkflowStatus @default(DRAFT)
+  schema      Json
+  createdAt   DateTime       @default(now()) @map("created_at")
+  updatedAt   DateTime       @updatedAt @map("updated_at")
+
+  tenant    Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  instances WorkflowInstance[]
+
+  @@unique([tenantId, code])
+  @@map("workflow_definitions")
+}
+
+model WorkflowInstance {
+  id                String         @id @default(cuid())
+  tenantId          String         @map("tenant_id")
+  definitionId      String         @map("definition_id")
+  definitionVersion Int            @map("definition_version")
+  initiatorId       String         @map("initiator_id")
+  formCode          String?        @map("form_code")
+  formData          Json?          @map("form_data")
+  status            InstanceStatus @default(RUNNING)
+  currentNodeId     String?        @map("current_node_id")
+  startedAt         DateTime       @default(now()) @map("started_at")
+  endedAt           DateTime?      @map("ended_at")
+
+  tenant     Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  definition WorkflowDefinition @relation(fields: [definitionId], references: [id])
+  initiator  User               @relation("Initiator", fields: [initiatorId], references: [id])
+  tasks      WorkflowTask[]
+  logs       WorkflowLog[]
+
+  @@index([tenantId, status])
+  @@index([initiatorId])
+  @@map("workflow_instances")
+}
+
+model WorkflowTask {
+  id          String     @id @default(cuid())
+  tenantId    String     @map("tenant_id")
+  instanceId  String     @map("instance_id")
+  nodeId      String     @map("node_id")
+  nodeName    String     @map("node_name")
+  assigneeId  String     @map("assignee_id")
+  status      TaskStatus @default(PENDING)
+  comment     String?
+  createdAt   DateTime   @default(now()) @map("created_at")
+  completedAt DateTime?  @map("completed_at")
+
+  instance WorkflowInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+  assignee User             @relation(fields: [assigneeId], references: [id])
+
+  @@index([tenantId, assigneeId, status])
+  @@index([instanceId])
+  @@map("workflow_tasks")
+}
+
+model WorkflowLog {
+  id         String   @id @default(cuid())
+  instanceId String   @map("instance_id")
+  nodeId     String?  @map("node_id")
+  nodeName   String?  @map("node_name")
+  action     String
+  actorId    String?  @map("actor_id")
+  comment    String?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  instance WorkflowInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+  actor    User?            @relation(fields: [actorId], references: [id])
+
+  @@index([instanceId, createdAt])
+  @@map("workflow_logs")
+}
+

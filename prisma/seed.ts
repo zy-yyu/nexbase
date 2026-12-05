@@ -328,6 +328,56 @@ const DEMO_FORMS = [
   },
 ];
 
+
+const DEMO_WORKFLOWS = [
+  {
+    code: "leave-approval",
+    name: "请假审批",
+    description: "辅导员审批后，病假追加院系复核，其余直接结束。",
+    schema: {
+      nodes: [
+        { id: "start", type: "start", name: "发起" },
+        { id: "counselor", type: "approval", name: "辅导员审批", assignee: { type: "role", value: "approver" } },
+        { id: "college", type: "approval", name: "院系复核", assignee: { type: "role", value: "tenant_admin" } },
+        { id: "end", type: "end", name: "结束" },
+      ],
+      edges: [
+        { from: "start", to: "counselor" },
+        {
+          from: "counselor",
+          to: "college",
+          label: "病假需院系复核",
+          condition: { field: "type", op: "eq", value: "sick" },
+        },
+        { from: "counselor", to: "end", label: "其他情况" },
+        { from: "college", to: "end" },
+      ],
+    },
+  },
+];
+
+async function seedWorkflows(tenantId: string) {
+  for (const workflow of DEMO_WORKFLOWS) {
+    await prisma.workflowDefinition.upsert({
+      where: { tenantId_code: { tenantId, code: workflow.code } },
+      update: {
+        name: workflow.name,
+        description: workflow.description,
+        schema: workflow.schema,
+        status: "PUBLISHED",
+      },
+      create: {
+        tenantId,
+        code: workflow.code,
+        name: workflow.name,
+        description: workflow.description,
+        schema: workflow.schema,
+        status: "PUBLISHED",
+      },
+    });
+  }
+}
+
 async function seedForms(tenantId: string) {
   for (const form of DEMO_FORMS) {
     await prisma.formDefinition.upsert({
@@ -352,7 +402,8 @@ async function main() {
     console.log(`[seed] 租户 ${spec.name} (${spec.code}) -> ${tenantId}`);
     if (spec.code === "demo") {
       await seedForms(tenantId);
-      console.log("[seed] 演示表单已写入");
+      await seedWorkflows(tenantId);
+      console.log("[seed] 演示表单与流程已写入");
     }
   }
 
@@ -363,6 +414,7 @@ async function main() {
     permissions: await prisma.permission.count(),
     departments: await prisma.department.count(),
     forms: await prisma.formDefinition.count(),
+    workflows: await prisma.workflowDefinition.count(),
   };
   console.log("[seed] 完成", counts);
 }
