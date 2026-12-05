@@ -354,7 +354,54 @@ const DEMO_WORKFLOWS = [
       ],
     },
   },
+  {
+    code: "certificate-approval",
+    name: "在读证明审批",
+    description: "教务处一級审批后办结。",
+    schema: {
+      nodes: [
+        { id: "start", type: "start", name: "发起" },
+        { id: "office", type: "approval", name: "教务处审核", assignee: { type: "role", value: "tenant_admin" } },
+        { id: "end", type: "end", name: "结束" },
+      ],
+      edges: [
+        { from: "start", to: "office" },
+        { from: "office", to: "end" },
+      ],
+    },
+  },
 ];
+
+const DEMO_SERVICES = [
+  {
+    code: "certificate",
+    name: "在读证明",
+    description: "开具在读证明，支持自取或邮寄，教务处审核后办结。",
+    category: "证明办理",
+    formCode: "certificate",
+    workflowCode: "certificate-approval",
+    sort: 1,
+  },
+  {
+    code: "leave",
+    name: "学生请假",
+    description: "三天以内辅导员审批，病假追加院系复核。",
+    category: "学籍事务",
+    formCode: "leave",
+    workflowCode: "leave-approval",
+    sort: 2,
+  },
+];
+
+async function seedServices(tenantId: string) {
+  for (const service of DEMO_SERVICES) {
+    await prisma.serviceItem.upsert({
+      where: { tenantId_code: { tenantId, code: service.code } },
+      update: { ...service, tenantId, status: "ACTIVE" },
+      create: { ...service, tenantId, status: "ACTIVE" },
+    });
+  }
+}
 
 async function seedWorkflows(tenantId: string) {
   for (const workflow of DEMO_WORKFLOWS) {
@@ -403,7 +450,8 @@ async function main() {
     if (spec.code === "demo") {
       await seedForms(tenantId);
       await seedWorkflows(tenantId);
-      console.log("[seed] 演示表单与流程已写入");
+      await seedServices(tenantId);
+      console.log("[seed] 演示表单、流程与事项已写入");
     }
   }
 
@@ -415,6 +463,7 @@ async function main() {
     departments: await prisma.department.count(),
     forms: await prisma.formDefinition.count(),
     workflows: await prisma.workflowDefinition.count(),
+    services: await prisma.serviceItem.count(),
   };
   console.log("[seed] 完成", counts);
 }

@@ -47,13 +47,14 @@ model Tenant {
   createdAt    DateTime     @default(now()) @map("created_at")
   updatedAt    DateTime     @updatedAt @map("updated_at")
 
-  users           User[]
-  departments     Department[]
-  roles           Role[]
+  users               User[]
+  departments         Department[]
+  roles               Role[]
   auditLogs           AuditLog[]
   formDefinitions     FormDefinition[]
   workflowDefinitions WorkflowDefinition[]
   workflowInstances   WorkflowInstance[]
+  serviceItems        ServiceItem[]
 
   @@map("tenants")
 }
@@ -252,7 +253,7 @@ enum TaskStatus {
   CANCELED
 }
 
-// 流程定义：nodes �?edges 组成有向图，节点类型�?start / approval / end
+// 流程定义：nodes 与 edges 组成有向图，节点类型为 start / approval / end
 model WorkflowDefinition {
   id          String         @id @default(cuid())
   tenantId    String         @map("tenant_id")
@@ -331,5 +332,32 @@ model WorkflowLog {
 
   @@index([instanceId, createdAt])
   @@map("workflow_logs")
+}
+
+enum ServiceStatus {
+  ACTIVE
+  INACTIVE
+}
+
+// 事项：把一张表单与一条流程绑定成人可以直接办理的业务
+model ServiceItem {
+  id           String        @id @default(cuid())
+  tenantId     String        @map("tenant_id")
+  code         String
+  name         String
+  description  String?
+  category     String?
+  formCode     String        @map("form_code")
+  workflowCode String        @map("workflow_code")
+  sort         Int           @default(0)
+  status       ServiceStatus @default(ACTIVE)
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, code])
+  @@index([tenantId, status, sort])
+  @@map("service_items")
 }
 
