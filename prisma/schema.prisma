@@ -47,10 +47,11 @@ model Tenant {
   createdAt    DateTime     @default(now()) @map("created_at")
   updatedAt    DateTime     @updatedAt @map("updated_at")
 
-  users       User[]
-  departments Department[]
-  roles       Role[]
-  auditLogs   AuditLog[]
+  users           User[]
+  departments     Department[]
+  roles           Role[]
+  auditLogs       AuditLog[]
+  formDefinitions FormDefinition[]
 
   @@map("tenants")
 }
@@ -197,4 +198,30 @@ model Session {
   @@index([userId])
   @@index([expiresAt])
   @@map("sessions")
+}
+
+enum FormStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+// 表单定义：schema 为 JSON，渲染器按它生成界面与校验
+model FormDefinition {
+  id          String     @id @default(cuid())
+  tenantId    String     @map("tenant_id")
+  code        String
+  name        String
+  description String?
+  version     Int        @default(1)
+  status      FormStatus @default(DRAFT)
+  schema      Json
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, code])
+  @@index([tenantId, status])
+  @@map("form_definitions")
 }
