@@ -21,9 +21,11 @@ const inputClass =
 export function FormRenderer({
   schema,
   action,
+  preview = false,
 }: {
   schema: FormSchema;
   action: (values: FormValues) => Promise<SubmitResult>;
+  preview?: boolean;
 }) {
   const initialValues = useMemo(() => {
     const values: FormValues = {};
@@ -237,16 +239,22 @@ export function FormRenderer({
         })}
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 border-t border-line px-6 py-4">
-        <button
-          type="submit"
-          disabled={pending}
-          className="rounded-lg bg-brand px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-strong disabled:opacity-60"
-        >
-          {pending ? "校验中…" : (schema.submitLabel ?? "提交")}
-        </button>
-        <p className="text-xs text-muted">提交后由服务端按同一份 Schema 复核，前端校验不可绕过。</p>
-      </div>
+      {preview ? (
+        <div className="border-t border-line px-6 py-4">
+          <p className="text-xs text-muted">预览模式：不实际提交，可切换开关观察字段联动。</p>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-3 border-t border-line px-6 py-4">
+          <button
+            type="submit"
+            disabled={pending}
+            className="rounded-lg bg-brand px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-strong disabled:opacity-60"
+          >
+            {pending ? "校验中…" : (schema.submitLabel ?? "提交")}
+          </button>
+          <p className="text-xs text-muted">提交后由服务端按同一份 Schema 复核，前端校验不可绕过。</p>
+        </div>
+      )}
 
       {result?.ok ? (
         <div className="border-t border-line px-6 py-5">

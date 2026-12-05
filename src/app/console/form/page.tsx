@@ -18,11 +18,19 @@ async function FormList() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">表单管理</h1>
-        <p className="mt-1 text-sm text-muted">
-          表单由 JSON Schema 描述，渲染器按 Schema 生成界面与校验。改字段不需要改前端代码。
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight">表单管理</h1>
+          <p className="mt-1 text-sm text-muted">
+            表单由 JSON Schema 描述，渲染器按 Schema 生成界面与校验。改字段不需要改前端代码。
+          </p>
+        </div>
+        <Link
+          href="/console/form/new"
+          className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-strong"
+        >
+          新建表单
+        </Link>
       </div>
 
       {forms.length === 0 ? (

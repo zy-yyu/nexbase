@@ -42,9 +42,17 @@ async function FormDetail({ params }: { params: Promise<{ code: string }> }) {
         <Link href="/console/form" className="text-sm text-muted hover:text-foreground">
           ← 返回表单列表
         </Link>
-        <span className="font-mono text-xs text-muted">
-          {form.code} · v{form.version}
-        </span>
+        <div className="flex items-center gap-4">
+          <span className="font-mono text-xs text-muted">
+            {form.code} · v{form.version}
+          </span>
+          <Link
+            href={`/console/form/${form.code}/edit`}
+            className="rounded-lg border border-line px-3 py-1.5 text-xs text-muted transition-colors hover:bg-surface hover:text-foreground"
+          >
+            编辑设计
+          </Link>
+        </div>
       </div>
 
       <FormRenderer schema={parsed.data} action={action} />
