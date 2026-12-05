@@ -1,0 +1,199 @@
+import { z } from "zod";
+
+export const FIELD_TYPES = [
+  "text",
+  "textarea",
+  "number",
+  "email",
+  "phone",
+  "date",
+  "select",
+  "radio",
+  "checkbox",
+  "switch",
+  "divider",
+] as const;
+
+export type FieldType = (typeof FIELD_TYPES)[number];
+
+const optionSchema = z.object({
+  label: z.string().min(1),
+  value: z.string().min(1),
+});
+
+const rulesSchema = z
+  .object({
+    minLength: z.number().int().nonnegative().optional(),
+    maxLength: z.number().int().positive().optional(),
+    min: z.number().optional(),
+    max: z.number().optional(),
+    pattern: z.string().optional(),
+    message: z.string().optional(),
+  })
+  .optional();
+
+const fieldSchema = z.object({
+  id: z.string().min(1),
+  type: z.enum(FIELD_TYPES),
+  label: z.string().min(1),
+  placeholder: z.string().optional(),
+  help: z.string().optional(),
+  required: z.boolean().optional(),
+  defaultValue: z.union([z.string(), z.number(), z.boolean()]).optional(),
+  options: z.array(optionSchema).optional(),
+  rules: rulesSchema,
+  visibleWhen: z
+    .object({
+      field: z.string().min(1),
+      equals: z.union([z.string(), z.number(), z.boolean()]),
+    })
+    .optional(),
+  width: z.enum(["full", "half"]).optional(),
+  rows: z.number().int().positive().optional(),
+});
+
+export const formSchemaSchema = z.object({
+  title: z.string().min(1),
+  description: z.string().optional(),
+  submitLabel: z.string().optional(),
+  fields: z.array(fieldSchema).min(1),
+});
+
+export type FormField = z.infer<typeof fieldSchema>;
+export type FormSchema = z.infer<typeof formSchemaSchema>;
+export type FormValues = Record<string, unknown>;
+
+export type ValidationResult =
+  | { ok: true; data: Record<string, unknown> }
+  | { ok: false; errors: Record<string, string> };
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_RE = /^1[3-9]\d{9}$/;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** 字段是否应当显示：联动条件不满足就跳过渲染与校验 */
+export function isFieldVisible(field: FormField, values: FormValues): boolean {
+  if (!field.visibleWhen) return true;
+  const actual = values[field.visibleWhen.field];
+  return String(actual ?? "") === String(field.visibleWhen.equals);
+}
+
+function isEmpty(value: unknown): boolean {
+  if (value === undefined || value === null) return true;
+  if (typeof value === "string") return value.trim() === "";
+  if (Array.isArray(value)) return value.length === 0;
+  return false;
+}
+
+function requiredMessage(field: FormField) {
+  return field.rules?.message ?? `请填写${field.label}`;
+}
+
+/**
+ * 服务端与客户端共用的校验入口。
+ * 只校验当前可见的字段，隐藏字段既不校验也不进入结果。
+ */
+export function validateValues(schema: FormSchema, raw: FormValues): ValidationResult {
+  const errors: Record<string, string> = {};
+  const data: Record<string, unknown> = {};
+
+  for (const field of schema.fields) {
+    if (field.type === "divider") continue;
+    if (!isFieldVisible(field, raw)) continue;
+
+    const value = raw[field.id];
+
+    if (isEmpty(value)) {
+      if (field.required) errors[field.id] = requiredMessage(field);
+      continue;
+    }
+
+    if (field.type === "number") {
+      const num = typeof value === "number" ? value : Number(value);
+      if (Number.isNaN(num)) {
+        errors[field.id] = `${field.label}必须是数字`;
+        continue;
+      }
+      if (field.rules?.min !== undefined && num < field.rules.min) {
+        errors[field.id] = field.rules.message ?? `${field.label}不能小于 ${field.rules.min}`;
+        continue;
+      }
+      if (field.rules?.max !== undefined && num > field.rules.max) {
+        errors[field.id] = field.rules.message ?? `${field.label}不能大于 ${field.rules.max}`;
+        continue;
+      }
+      data[field.id] = num;
+      continue;
+    }
+
+    if (field.type === "switch") {
+      data[field.id] = value === true || value === "true";
+      continue;
+    }
+
+    if (field.type === "checkbox") {
+      const list = Array.isArray(value) ? value.map(String) : [String(value)];
+      const allowed = new Set((field.options ?? []).map((option) => option.value));
+      const invalid = list.find((item) => !allowed.has(item));
+      if (invalid) {
+        errors[field.id] = `${field.label}包含无效选项`;
+        continue;
+      }
+      data[field.id] = list;
+      continue;
+    }
+
+    const text = String(value).trim();
+
+    if (field.type === "select" || field.type === "radio") {
+      const allowed = (field.options ?? []).map((option) => option.value);
+      if (!allowed.includes(text)) {
+        errors[field.id] = `请选择有效的${field.label}`;
+        continue;
+      }
+    }
+
+    if (field.type === "email" && !EMAIL_RE.test(text)) {
+      errors[field.id] = "邮箱格式不正确";
+      continue;
+    }
+
+    if (field.type === "phone" && !PHONE_RE.test(text)) {
+      errors[field.id] = "手机号格式不正确";
+      continue;
+    }
+
+    if (field.type === "date" && !DATE_RE.test(text)) {
+      errors[field.id] = "日期格式应为 YYYY-MM-DD";
+      continue;
+    }
+
+    if (field.rules?.minLength !== undefined && text.length < field.rules.minLength) {
+      errors[field.id] = field.rules.message ?? `${field.label}至少 ${field.rules.minLength} 个字符`;
+      continue;
+    }
+
+    if (field.rules?.maxLength !== undefined && text.length > field.rules.maxLength) {
+      errors[field.id] = field.rules.message ?? `${field.label}不能超过 ${field.rules.maxLength} 个字符`;
+      continue;
+    }
+
+    if (field.rules?.pattern) {
+      try {
+        const re = new RegExp(field.rules.pattern);
+        if (!re.test(text)) {
+          errors[field.id] = field.rules.message ?? `${field.label}格式不正确`;
+          continue;
+        }
+      } catch {
+        errors[field.id] = "校验规则配置有误";
+        continue;
+      }
+    }
+
+    data[field.id] = text;
+  }
+
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return { ok: true, data };
+}

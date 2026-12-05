@@ -134,3 +134,12 @@ export async function requireSession(): Promise<SessionUser> {
   }
   return session;
 }
+
+/** 具备指定权限码才放行，否则退回工作台 */
+export async function requirePermission(code: string): Promise<SessionUser> {
+  const session = await requireSession();
+  if (!session.permissions.includes(code)) {
+    redirect("/console");
+  }
+  return session;
+}

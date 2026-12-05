@@ -260,11 +260,100 @@ async function seedTenant(spec: TenantSpec, permissionIds: Map<string, string>) 
   return tenant.id;
 }
 
+const DEMO_FORMS = [
+  {
+    code: "certificate",
+    name: "在读证明申请",
+    description: "申请开具在读证明，支持自取或邮寄。",
+    schema: {
+      title: "在读证明申请",
+      description: "填写后由院系与教务处审核，通常 3 个工作日内办结。",
+      submitLabel: "提交申请",
+      fields: [
+        { id: "studentNo", type: "text", label: "学号", required: true, width: "half", placeholder: "例如 2023010101" },
+        { id: "name", type: "text", label: "姓名", required: true, width: "half" },
+        {
+          id: "purpose",
+          type: "select",
+          label: "用途",
+          required: true,
+          options: [
+            { label: "出国留学", value: "abroad" },
+            { label: "实习", value: "intern" },
+            { label: "考研", value: "postgrad" },
+            { label: "其他", value: "other" },
+          ],
+        },
+        { id: "copies", type: "number", label: "份数", required: true, width: "half", defaultValue: 1, rules: { min: 1, max: 5 } },
+        { id: "needMail", type: "switch", label: "需要邮寄", width: "half" },
+        {
+          id: "address",
+          type: "textarea",
+          label: "收件地址",
+          required: true,
+          rows: 2,
+          visibleWhen: { field: "needMail", equals: true },
+          help: "仅在选择邮寄时填写。",
+        },
+        { id: "remark", type: "textarea", label: "备注", rows: 3, rules: { maxLength: 200 } },
+      ],
+    },
+  },
+  {
+    code: "leave",
+    name: "学生请假申请",
+    description: "三天以内由辅导员审批，超过三天需院系复核。",
+    schema: {
+      title: "学生请假申请",
+      description: "请如实填写请假事由与联系方式。",
+      submitLabel: "提交请假",
+      fields: [
+        { id: "reason", type: "textarea", label: "请假事由", required: true, rows: 3, rules: { minLength: 5, maxLength: 200 } },
+        { id: "startDate", type: "date", label: "开始日期", required: true, width: "half" },
+        { id: "endDate", type: "date", label: "结束日期", required: true, width: "half" },
+        { id: "contact", type: "phone", label: "联系电话", required: true, width: "half" },
+        {
+          id: "type",
+          type: "radio",
+          label: "请假类型",
+          required: true,
+          options: [
+            { label: "事假", value: "personal" },
+            { label: "病假", value: "sick" },
+            { label: "公假", value: "public" },
+          ],
+        },
+      ],
+    },
+  },
+];
+
+async function seedForms(tenantId: string) {
+  for (const form of DEMO_FORMS) {
+    await prisma.formDefinition.upsert({
+      where: { tenantId_code: { tenantId, code: form.code } },
+      update: { name: form.name, description: form.description, schema: form.schema, status: "PUBLISHED" },
+      create: {
+        tenantId,
+        code: form.code,
+        name: form.name,
+        description: form.description,
+        schema: form.schema,
+        status: "PUBLISHED",
+      },
+    });
+  }
+}
+
 async function main() {
   const permissionIds = await seedPermissions();
   for (const spec of TENANTS) {
     const tenantId = await seedTenant(spec, permissionIds);
     console.log(`[seed] 租户 ${spec.name} (${spec.code}) -> ${tenantId}`);
+    if (spec.code === "demo") {
+      await seedForms(tenantId);
+      console.log("[seed] 演示表单已写入");
+    }
   }
 
   const counts = {
@@ -273,6 +362,7 @@ async function main() {
     roles: await prisma.role.count(),
     permissions: await prisma.permission.count(),
     departments: await prisma.department.count(),
+    forms: await prisma.formDefinition.count(),
   };
   console.log("[seed] 完成", counts);
 }
