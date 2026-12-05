@@ -9,7 +9,7 @@ export const site = {
     { label: "能力", href: "#capabilities" },
     { label: "场景", href: "#scenarios" },
     { label: "架构", href: "#architecture" },
-    { label: "文档", href: "#" }
+    { label: "文档", href: "https://github.com/zy-yyu/nexbase#readme" }
   ],
   stats: [
     { value: "6", label: "能力域" },
