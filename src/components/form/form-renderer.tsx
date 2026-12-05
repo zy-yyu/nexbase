@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   isFieldVisible,
   validateValues,
@@ -22,11 +23,14 @@ export function FormRenderer({
   schema,
   action,
   preview = false,
+  successHref,
 }: {
   schema: FormSchema;
   action: (values: FormValues) => Promise<SubmitResult>;
   preview?: boolean;
+  successHref?: string;
 }) {
+  const router = useRouter();
   const initialValues = useMemo(() => {
     const values: FormValues = {};
     for (const field of schema.fields) {
@@ -63,6 +67,10 @@ export function FormRenderer({
     setPending(true);
     try {
       const remote = await action(values);
+      if (remote.ok && successHref) {
+        router.push(successHref);
+        return;
+      }
       setResult(remote);
       setErrors(remote.ok ? {} : (remote.errors ?? {}));
     } finally {

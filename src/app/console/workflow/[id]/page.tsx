@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { prisma } from "@/lib/db";
-import { requirePermission } from "@/lib/auth/session";
+import { requireSession } from "@/lib/auth/session";
 import { formSchemaSchema, type FormField } from "@/lib/form/schema";
 import { TaskActions } from "@/components/workflow/task-actions";
 
@@ -42,7 +42,7 @@ function formatTime(date: Date): string {
 }
 
 async function InstanceDetail({ id }: { id: string }) {
-  const session = await requirePermission("workflow");
+  const session = await requireSession();
 
   const instance = await prisma.workflowInstance.findFirst({
     where: { id, tenantId: session.tenant.id },
@@ -56,9 +56,14 @@ async function InstanceDetail({ id }: { id: string }) {
 
   if (!instance) notFound();
 
-  const myPendingTask = instance.tasks.find(
-    (task) => task.assigneeId === session.user.id && task.status === "PENDING",
-  );
+  // 审批人看全部，发起人只看自己发起的，其他人退回工作台
+  const canApprove = session.permissions.includes("workflow");
+  const isInitiator = instance.initiatorId === session.user.id;
+  if (!canApprove && !isInitiator) redirect("/console");
+
+  const myPendingTask = canApprove
+    ? instance.tasks.find((task) => task.assigneeId === session.user.id && task.status === "PENDING")
+    : undefined;
 
   const formData = (instance.formData as Record<string, unknown> | null) ?? {};
   let schemaFields: FormField[] = [];
@@ -96,8 +101,11 @@ async function InstanceDetail({ id }: { id: string }) {
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
-      <Link href="/console/workflow" className="text-sm text-muted hover:text-foreground">
-        ← 返回流程列表
+      <Link
+        href={canApprove ? "/console/workflow" : "/console/hall/mine"}
+        className="text-sm text-muted hover:text-foreground"
+      >
+        ← {canApprove ? "返回流程列表" : "返回我的申请"}
       </Link>
 
       <div className="rounded-xl border border-line bg-background">
