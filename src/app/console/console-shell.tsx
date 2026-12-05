@@ -1,0 +1,52 @@
+import { CONSOLE_NAV } from "@/lib/navigation";
+import { logoutAction } from "@/lib/auth/actions";
+import { requireSession } from "@/lib/auth/session";
+import { SiteLogo } from "@/components/site/site-logo";
+import { NavLink } from "./nav-link";
+
+export async function ConsoleShell({ children }: { children: React.ReactNode }) {
+  const session = await requireSession();
+  const granted = new Set(session.permissions);
+  const navItems = CONSOLE_NAV.filter((item) => granted.has(item.code));
+
+  return (
+    <div className="flex min-h-screen bg-surface">
+      <aside className="hidden w-60 shrink-0 flex-col border-r border-line bg-background lg:flex">
+        <div className="flex h-16 items-center border-b border-line px-5">
+          <SiteLogo />
+        </div>
+        <nav className="flex-1 space-y-1 p-3">
+          {navItems.map((item) => (
+            <NavLink key={item.code} item={item} />
+          ))}
+        </nav>
+        <div className="border-t border-line p-3 text-xs text-muted">
+          {session.tenant.name}
+        </div>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-16 items-center justify-between border-b border-line bg-background px-6">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium">{session.user.name}</p>
+            <p className="truncate text-xs text-muted">{session.tenant.name}</p>
+          </div>
+          <div className="flex items-center gap-4">
+            <span className="hidden rounded-full bg-surface px-3 py-1 text-xs text-muted sm:block">
+              {session.roles.map((role) => role.name).join(" · ") || "无角色"}
+            </span>
+            <form action={logoutAction}>
+              <button
+                type="submit"
+                className="rounded-lg border border-line px-3 py-1.5 text-xs text-muted transition-colors hover:bg-surface hover:text-foreground"
+              >
+                退出登录
+              </button>
+            </form>
+          </div>
+        </header>
+        <main className="flex-1 p-6">{children}</main>
+      </div>
+    </div>
+  );
+}
