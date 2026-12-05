@@ -12,14 +12,20 @@ WORKDIR /app
 FROM base AS builder
 # 构建期只需要一个占位连接串，不会真正连库
 ENV DATABASE_URL="postgresql://build:build@127.0.0.1:5432/build"
+# 2 核 2G 的机器上必须限制堆与并发，否则构建会把宿主拖到无响应
+ENV NODE_OPTIONS="--max-old-space-size=768"
+
 RUN pnpm config set registry https://registry.npmmirror.com
+RUN pnpm config set store-dir /pnpm/store
 
 COPY package.json pnpm-lock.yaml ./
-RUN pnpm install --frozen-lockfile
+RUN --mount=type=cache,target=/pnpm/store \
+    pnpm install --frozen-lockfile --child-concurrency=1 --network-concurrency=4
 
 COPY . .
 RUN pnpm exec prisma generate
-RUN pnpm build
+RUN --mount=type=cache,target=/app/.next/cache \
+    pnpm build
 
 # ---------- 运行 ----------
 FROM base AS runner
