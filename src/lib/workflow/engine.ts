@@ -1,0 +1,249 @@
+import type { Prisma } from "@/generated/prisma/client";
+import { prisma } from "@/lib/db";
+import {
+  findStartNode,
+  pickNextNode,
+  workflowSchemaSchema,
+  type WorkflowNode,
+  type WorkflowSchema,
+} from "./schema";
+
+type Tx = Prisma.TransactionClient;
+
+export type EngineResult<T> = { ok: true; data: T } | { ok: false; error: string };
+
+export type StartInput = {
+  tenantId: string;
+  definitionCode: string;
+  initiatorId: string;
+  formCode?: string;
+  formData?: Record<string, unknown>;
+};
+
+export type CompleteInput = {
+  tenantId: string;
+  taskId: string;
+  actorId: string;
+  action: "approve" | "reject";
+  comment?: string;
+};
+
+function parseSchema(raw: unknown): WorkflowSchema {
+  const parsed = workflowSchemaSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new Error(`流程定义不合法：${parsed.error.issues[0]?.message ?? "未知错误"}`);
+  }
+  return parsed.data;
+}
+
+async function resolveAssignee(tx: Tx, tenantId: string, node: WorkflowNode): Promise<string> {
+  const assignee = node.assignee;
+  if (!assignee) throw new Error(`节点「${node.name}」没有配置处理人`);
+
+  if (assignee.type === "user") return assignee.value;
+
+  const userRole = await tx.userRole.findFirst({
+    where: {
+      role: { tenantId, code: assignee.value },
+      user: { tenantId, status: "ACTIVE" },
+    },
+    include: { user: true },
+    orderBy: { createdAt: "asc" },
+  });
+
+  if (!userRole) {
+    throw new Error(`节点「${node.name}」找不到角色 ${assignee.value} 下的处理人`);
+  }
+  return userRole.user.id;
+}
+
+/** 从当前节点往后推进一步：结束则归档，审批则建待办 */
+async function advance(
+  tx: Tx,
+  params: {
+    instanceId: string;
+    tenantId: string;
+    fromNodeId: string;
+    schema: WorkflowSchema;
+    formData: Record<string, unknown> | null;
+    actorId: string | null;
+  },
+) {
+  const { instanceId, tenantId, fromNodeId, schema, formData, actorId } = params;
+  const next = pickNextNode(schema, fromNodeId, formData);
+
+  if (!next) {
+    throw new Error("流程配置缺少可走的连线，实例已停留在当前节点");
+  }
+
+  if (next.type === "end") {
+    await tx.workflowInstance.update({
+      where: { id: instanceId },
+      data: { status: "APPROVED", currentNodeId: next.id, endedAt: new Date() },
+    });
+    await tx.workflowLog.create({
+      data: {
+        instanceId,
+        nodeId: next.id,
+        nodeName: next.name,
+        action: "FINISH",
+        actorId,
+        comment: "流程结束",
+      },
+    });
+    return;
+  }
+
+  const assigneeId = await resolveAssignee(tx, tenantId, next);
+
+  await tx.workflowTask.create({
+    data: {
+      tenantId,
+      instanceId,
+      nodeId: next.id,
+      nodeName: next.name,
+      assigneeId,
+    },
+  });
+
+  await tx.workflowInstance.update({
+    where: { id: instanceId },
+    data: { currentNodeId: next.id },
+  });
+
+  await tx.workflowLog.create({
+    data: {
+      instanceId,
+      nodeId: next.id,
+      nodeName: next.name,
+      action: "TASK_CREATED",
+      actorId,
+      comment: `待办已分派`,
+    },
+  });
+}
+
+export async function startInstance(input: StartInput): Promise<EngineResult<{ instanceId: string }>> {
+  const definition = await prisma.workflowDefinition.findUnique({
+    where: { tenantId_code: { tenantId: input.tenantId, code: input.definitionCode } },
+  });
+
+  if (!definition) return { ok: false, error: "流程不存在" };
+  if (definition.status !== "PUBLISHED") return { ok: false, error: "流程尚未发布" };
+
+  let schema: WorkflowSchema;
+  try {
+    schema = parseSchema(definition.schema);
+  } catch (error) {
+    return { ok: false, error: (error as Error).message };
+  }
+
+  const startNode = findStartNode(schema);
+  if (!startNode) return { ok: false, error: "流程缺少开始节点" };
+
+  try {
+    const instanceId = await prisma.$transaction(async (tx) => {
+      const instance = await tx.workflowInstance.create({
+        data: {
+          tenantId: input.tenantId,
+          definitionId: definition.id,
+          definitionVersion: definition.version,
+          initiatorId: input.initiatorId,
+          formCode: input.formCode ?? null,
+          formData: (input.formData ?? {}) as Prisma.InputJsonValue,
+          currentNodeId: startNode.id,
+        },
+      });
+
+      await tx.workflowLog.create({
+        data: {
+          instanceId: instance.id,
+          nodeId: startNode.id,
+          nodeName: startNode.name,
+          action: "START",
+          actorId: input.initiatorId,
+          comment: "发起流程",
+        },
+      });
+
+      await advance(tx, {
+        instanceId: instance.id,
+        tenantId: input.tenantId,
+        fromNodeId: startNode.id,
+        schema,
+        formData: input.formData ?? null,
+        actorId: input.initiatorId,
+      });
+
+      return instance.id;
+    });
+
+    return { ok: true, data: { instanceId } };
+  } catch (error) {
+    return { ok: false, error: (error as Error).message };
+  }
+}
+
+export async function completeTask(input: CompleteInput): Promise<EngineResult<{ instanceId: string }>> {
+  const task = await prisma.workflowTask.findFirst({
+    where: { id: input.taskId, tenantId: input.tenantId },
+    include: { instance: { include: { definition: true } } },
+  });
+
+  if (!task) return { ok: false, error: "待办不存在" };
+  if (task.assigneeId !== input.actorId) return { ok: false, error: "你不是该待办的处理人" };
+  if (task.status !== "PENDING") return { ok: false, error: "该待办已处理" };
+  if (task.instance.status !== "RUNNING") return { ok: false, error: "流程已结束" };
+
+  let schema: WorkflowSchema;
+  try {
+    schema = parseSchema(task.instance.definition.schema);
+  } catch (error) {
+    return { ok: false, error: (error as Error).message };
+  }
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.workflowTask.update({
+        where: { id: task.id },
+        data: {
+          status: input.action === "approve" ? "APPROVED" : "REJECTED",
+          comment: input.comment ?? null,
+          completedAt: new Date(),
+        },
+      });
+
+      await tx.workflowLog.create({
+        data: {
+          instanceId: task.instanceId,
+          nodeId: task.nodeId,
+          nodeName: task.nodeName,
+          action: input.action === "approve" ? "APPROVE" : "REJECT",
+          actorId: input.actorId,
+          comment: input.comment ?? null,
+        },
+      });
+
+      if (input.action === "reject") {
+        await tx.workflowInstance.update({
+          where: { id: task.instanceId },
+          data: { status: "REJECTED", endedAt: new Date() },
+        });
+        return;
+      }
+
+      await advance(tx, {
+        instanceId: task.instanceId,
+        tenantId: input.tenantId,
+        fromNodeId: task.nodeId,
+        schema,
+        formData: (task.instance.formData as Record<string, unknown> | null) ?? null,
+        actorId: input.actorId,
+      });
+    });
+
+    return { ok: true, data: { instanceId: task.instanceId } };
+  } catch (error) {
+    return { ok: false, error: (error as Error).message };
+  }
+}
