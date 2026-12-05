@@ -9,6 +9,18 @@
 
 云枢把身份、权限、表单、流程、AI 与数据能力沉淀为可复用的基础设施，业务场景以模块方式接入。换一个比赛、换一个行业，只需要换模块。
 
+## 在线演示
+
+**http://101.37.32.204**
+
+| 角色 | 账号 | 密码 |
+|---|---|---|
+| 学生 | student@demo.edu | Student@123 |
+| 审批人 | teacher@demo.edu | Teacher@123 |
+| 管理员 | admin@demo.edu | Admin@123 |
+
+演示数据每次部署会重置，可直接改密码后长期使用。
+
 ![云枢 NexBase 首页](docs/assets/home-desktop.png)
 
 ## 当前进度
