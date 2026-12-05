@@ -7,7 +7,8 @@
 ## 当前进度
 
 - [x] **阶段 0** 工程骨架、设计令牌、官网首页、构建与 Lint 通过
-- [ ] 阶段 1 文档体系、数据模型、多租户与 RBAC
+- [x] **阶段 1** PostgreSQL 19 本地实例、Prisma 数据模型、多租户与 RBAC 种子数据
+- [ ] 阶段 2 认证、登录、菜单与按钮级权限
 - [ ] 阶段 2 认证、登录、菜单与按钮级权限
 - [ ] 阶段 3 低代码表单引擎
 - [ ] 阶段 4 可视化流程引擎
@@ -19,8 +20,31 @@
 
 ## 快速开始
 
+### 1. 启动数据库
+
+本地使用 scoop 安装的 PostgreSQL 19（数据目录在安装目录下）：
+
+```bash
+pg_ctl -D "D:\VirtualC\AppAndPkg\Language\scoop\apps\postgresql\current\data" -l pg.log start
+```
+
+首次初始化角色与库：
+
+```bash
+psql -U postgres -h 127.0.0.1 -d postgres -f scripts/db-init.sql
+```
+
+### 2. 安装依赖并初始化数据
+
 ```bash
 pnpm install
+pnpm db:migrate   # 应用迁移
+pnpm db:seed      # 灌入演示数据
+```
+
+### 3. 启动
+
+```bash
 pnpm dev          # http://localhost:3000
 ```
 
@@ -48,6 +72,8 @@ pnpm check        # 两者一起跑
 | 语言 | TypeScript 5.9 | 全量严格模式 |
 | 样式 | Tailwind CSS 4.3 | 设计令牌走 CSS 变量，主题可换 |
 | 包管理 | pnpm 10.32 | 硬链接存储，安装快 |
+| 数据库 | PostgreSQL 19 | 本地由 scoop 安装，生产可平滑换到云数据库 |
+| 数据访问 | Prisma 7.10 + `@prisma/adapter-pg` | Schema 即文档，迁移 SQL 可审阅 |
 
 ## 目录结构
 
@@ -59,7 +85,14 @@ src/
     globals.css        设计令牌与全局样式
   components/
     site/              官网类组件（页头、页脚、标识）
-  lib/                 通用工具与配置
+  lib/
+    db.ts              Prisma 客户端单例
+    site.ts            站点元信息
+prisma/
+  schema.prisma        数据模型
+  seed.ts              种子数据
+  migrations/          迁移记录
+scripts/               开发与运维脚本
 docs/                  项目文档（按阶段归档）
 _planning/             选题期的调研笔记
 ```
@@ -69,6 +102,8 @@ _planning/             选题期的调研笔记
 - [项目章程](docs/00-项目管理/01-项目章程.md)
 - [技术选型决策记录 ADR-001](docs/02-设计/ADR-001-技术选型.md)
 - [需求规格说明书](docs/01-需求/01-需求规格说明书.md)
+- [数据库设计](docs/02-设计/02-数据库设计.md)
+- [数据访问层决策 ADR-002](docs/02-设计/ADR-002-数据访问层.md)
 
 ## 命名与约定
 

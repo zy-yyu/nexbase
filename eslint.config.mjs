@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Prisma 生成代码，不参与静态检查
+    "src/generated/**",
   ]),
 ]);
 

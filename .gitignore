@@ -45,3 +45,5 @@ next-env.d.ts
 
 # keep env template tracked
 !.env.example
+
+/src/generated/prisma
