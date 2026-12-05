@@ -2,13 +2,19 @@
 
 > 一套底座，跑通每一个场景。
 
+[![CI](https://github.com/zy-yyu/nexbase/actions/workflows/ci.yml/badge.svg)](https://github.com/zy-yyu/nexbase/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Next.js](https://img.shields.io/badge/Next.js-16.5-black.svg)](https://nextjs.org)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178c6.svg)](https://www.typescriptlang.org)
+
 云枢把身份、权限、表单、流程、AI 与数据能力沉淀为可复用的基础设施，业务场景以模块方式接入。换一个比赛、换一个行业，只需要换模块。
+
+![云枢 NexBase 首页](docs/assets/home-desktop.png)
 
 ## 当前进度
 
 - [x] **阶段 0** 工程骨架、设计令牌、官网首页、构建与 Lint 通过
 - [x] **阶段 1** PostgreSQL 19 本地实例、Prisma 数据模型、多租户与 RBAC 种子数据
-- [ ] 阶段 2 认证、登录、菜单与按钮级权限
 - [ ] 阶段 2 认证、登录、菜单与按钮级权限
 - [ ] 阶段 3 低代码表单引擎
 - [ ] 阶段 4 可视化流程引擎
