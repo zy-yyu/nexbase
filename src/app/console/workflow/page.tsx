@@ -1,0 +1,124 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { prisma } from "@/lib/db";
+import { requirePermission } from "@/lib/auth/session";
+import { TaskActions } from "@/components/workflow/task-actions";
+
+export const metadata: Metadata = {
+  title: "流程管理",
+};
+
+const STATUS_LABEL: Record<string, string> = {
+  RUNNING: "进行中",
+  APPROVED: "已通过",
+  REJECTED: "已驳回",
+  CANCELED: "已撤销",
+};
+
+function StatusBadge({ status }: { status: string }) {
+  const tone =
+    status === "APPROVED"
+      ? "bg-emerald-50 text-emerald-600"
+      : status === "REJECTED"
+        ? "bg-red-50 text-red-600"
+        : "bg-brand-soft text-brand";
+  return <span className={`rounded-full px-2.5 py-1 text-xs ${tone}`}>{STATUS_LABEL[status] ?? status}</span>;
+}
+
+async function WorkflowBoard() {
+  const session = await requirePermission("workflow");
+
+  const [pendingTasks, handledTasks] = await Promise.all([
+    prisma.workflowTask.findMany({
+      where: { tenantId: session.tenant.id, assigneeId: session.user.id, status: "PENDING" },
+      include: { instance: { include: { initiator: true, definition: true } } },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.workflowTask.findMany({
+      where: { tenantId: session.tenant.id, assigneeId: session.user.id, status: { not: "PENDING" } },
+      include: { instance: { include: { initiator: true, definition: true } } },
+      orderBy: { completedAt: "desc" },
+      take: 8,
+    }),
+  ]);
+
+  return (
+    <div className="space-y-8">
+      <div>
+        <h1 className="text-xl font-semibold tracking-tight">流程管理</h1>
+        <p className="mt-1 text-sm text-muted">这里只显示分派给你的待办与已处理的记录。</p>
+      </div>
+
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold">我的待办（{pendingTasks.length}）</h2>
+        {pendingTasks.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-line p-8 text-center text-sm text-muted">
+            暂时没有待办。
+          </div>
+        ) : (
+          <div className="grid gap-4 xl:grid-cols-2">
+            {pendingTasks.map((task) => (
+              <article key={task.id} className="rounded-xl border border-line bg-background p-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-semibold">{task.instance.definition.name}</h3>
+                    <p className="mt-1 text-xs text-muted">
+                      发起人 {task.instance.initiator.name} · 节点 {task.nodeName}
+                    </p>
+                  </div>
+                  <StatusBadge status={task.instance.status} />
+                </div>
+                <TaskActions taskId={task.id} />
+                <Link
+                  href={`/console/workflow/${task.instanceId}`}
+                  className="mt-3 inline-block text-xs text-brand"
+                >
+                  查看详情 →
+                </Link>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold">已处理</h2>
+        {handledTasks.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-line p-8 text-center text-sm text-muted">
+            还没有处理记录。
+          </div>
+        ) : (
+          <div className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-background">
+            {handledTasks.map((task) => (
+              <Link
+                key={task.id}
+                href={`/console/workflow/${task.instanceId}`}
+                className="flex items-center justify-between gap-4 px-5 py-3.5 text-sm transition-colors hover:bg-surface"
+              >
+                <div className="min-w-0">
+                  <p className="truncate font-medium">{task.instance.definition.name}</p>
+                  <p className="mt-0.5 text-xs text-muted">
+                    {task.nodeName} · {task.instance.initiator.name}
+                    {task.comment ? ` · ${task.comment}` : ""}
+                  </p>
+                </div>
+                <span className="shrink-0 text-xs text-muted">
+                  {task.status === "APPROVED" ? "已同意" : "已驳回"}
+                </span>
+              </Link>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+export default function WorkflowPage() {
+  return (
+    <Suspense fallback={<div className="h-64 animate-pulse rounded-xl bg-line/40" />}>
+      <WorkflowBoard />
+    </Suspense>
+  );
+}

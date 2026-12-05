@@ -1,0 +1,174 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { prisma } from "@/lib/db";
+import { requirePermission } from "@/lib/auth/session";
+import { formSchemaSchema, type FormField } from "@/lib/form/schema";
+import { TaskActions } from "@/components/workflow/task-actions";
+
+export const metadata: Metadata = {
+  title: "流程详情",
+};
+
+const STATUS_LABEL: Record<string, string> = {
+  RUNNING: "进行中",
+  APPROVED: "已通过",
+  REJECTED: "已驳回",
+  CANCELED: "已撤销",
+};
+
+const ACTION_LABEL: Record<string, string> = {
+  START: "发起流程",
+  TASK_CREATED: "生成待办",
+  APPROVE: "同意",
+  REJECT: "驳回",
+  FINISH: "流程结束",
+};
+
+function formatValue(value: unknown): string {
+  if (Array.isArray(value)) return value.map(String).join("、");
+  if (typeof value === "boolean") return value ? "是" : "否";
+  if (value === null || value === undefined || value === "") return "—";
+  return String(value);
+}
+
+function formatTime(date: Date): string {
+  return new Intl.DateTimeFormat("zh-CN", {
+    dateStyle: "short",
+    timeStyle: "short",
+    timeZone: "Asia/Shanghai",
+  }).format(date);
+}
+
+async function InstanceDetail({ id }: { id: string }) {
+  const session = await requirePermission("workflow");
+
+  const instance = await prisma.workflowInstance.findFirst({
+    where: { id, tenantId: session.tenant.id },
+    include: {
+      definition: true,
+      initiator: true,
+      logs: { orderBy: { createdAt: "asc" }, include: { actor: true } },
+      tasks: { orderBy: { createdAt: "asc" } },
+    },
+  });
+
+  if (!instance) notFound();
+
+  const myPendingTask = instance.tasks.find(
+    (task) => task.assigneeId === session.user.id && task.status === "PENDING",
+  );
+
+  const formData = (instance.formData as Record<string, unknown> | null) ?? {};
+  let schemaFields: FormField[] = [];
+  if (instance.formCode) {
+    const form = await prisma.formDefinition.findUnique({
+      where: { tenantId_code: { tenantId: session.tenant.id, code: instance.formCode } },
+    });
+    const parsed = form ? formSchemaSchema.safeParse(form.schema) : null;
+    if (parsed?.success) schemaFields = parsed.data.fields;
+  }
+
+  // 按表单定义的字段顺序展示，未能匹配的字段排在最后
+  const keys = Object.keys(formData);
+  const orderedKeys = [
+    ...schemaFields.map((field) => field.id).filter((id) => keys.includes(id)),
+    ...keys.filter((key) => !schemaFields.some((field) => field.id === key)),
+  ];
+
+  const labelOf = (id: string) => schemaFields.find((field) => field.id === id)?.label ?? id;
+
+  // 选项类字段展示选项文案而不是原始值
+  const displayValue = (id: string, value: unknown) => {
+    const field = schemaFields.find((item) => item.id === id);
+    if (field && (field.type === "select" || field.type === "radio")) {
+      const option = field.options?.find((item) => String(item.value) === String(value));
+      return option?.label ?? formatValue(value);
+    }
+    if (field?.type === "checkbox" && Array.isArray(value)) {
+      return value
+        .map((item) => field.options?.find((option) => String(option.value) === String(item))?.label ?? String(item))
+        .join("、");
+    }
+    return formatValue(value);
+  };
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-5">
+      <Link href="/console/workflow" className="text-sm text-muted hover:text-foreground">
+        ← 返回流程列表
+      </Link>
+
+      <div className="rounded-xl border border-line bg-background">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-6 py-5">
+          <div>
+            <h1 className="text-base font-semibold">{instance.definition.name}</h1>
+            <p className="mt-1 text-xs text-muted">
+              发起人 {instance.initiator.name} · {formatTime(instance.startedAt)} · 定义版本 v
+              {instance.definitionVersion}
+            </p>
+          </div>
+          <span className="rounded-full bg-surface px-3 py-1 text-xs text-muted">
+            {STATUS_LABEL[instance.status] ?? instance.status}
+          </span>
+        </div>
+
+        {Object.keys(formData).length > 0 ? (
+          <div className="border-b border-line px-6 py-5">
+            <h2 className="text-sm font-semibold">申请内容</h2>
+            <dl className="mt-3 grid gap-2 sm:grid-cols-2">
+              {orderedKeys.map((key) => (
+                <div key={key} className="rounded-lg bg-surface px-3 py-2">
+                  <dt className="text-xs text-muted">{labelOf(key)}</dt>
+                  <dd className="mt-0.5 text-sm">{displayValue(key, formData[key])}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        ) : null}
+
+        {myPendingTask ? (
+          <div className="border-b border-line px-6 py-5">
+            <h2 className="text-sm font-semibold">待你处理：{myPendingTask.nodeName}</h2>
+            <TaskActions taskId={myPendingTask.id} />
+          </div>
+        ) : null}
+
+        <div className="px-6 py-5">
+          <h2 className="text-sm font-semibold">流转记录</h2>
+          <ol className="mt-4 space-y-4">
+            {instance.logs.map((log) => (
+              <li key={log.id} className="flex gap-3">
+                <span className="mt-1.5 size-2 shrink-0 rounded-full bg-brand/60" />
+                <div className="min-w-0">
+                  <p className="text-sm">
+                    <span className="font-medium">{ACTION_LABEL[log.action] ?? log.action}</span>
+                    {log.nodeName ? <span className="text-muted"> · {log.nodeName}</span> : null}
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted">
+                    {log.actor?.name ?? "系统"} · {formatTime(log.createdAt)}
+                    {log.comment ? ` · ${log.comment}` : ""}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function WorkflowDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  return (
+    <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-line/40" />}>
+      <InstanceDetailWrapper params={params} />
+    </Suspense>
+  );
+}
+
+async function InstanceDetailWrapper({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return <InstanceDetail id={id} />;
+}
