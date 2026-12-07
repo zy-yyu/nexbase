@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { prisma } from "@/lib/db";
 import { requireSession } from "@/lib/auth/session";
+import { CancelButton } from "./cancel-button";
 
 export const metadata: Metadata = {
   title: "我的申请",
@@ -53,12 +54,11 @@ async function MyApplications() {
       ) : (
         <div className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-background">
           {instances.map((instance) => (
-            <Link
+            <div
               key={instance.id}
-              href={`/console/workflow/${instance.id}`}
               className="flex items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-surface"
             >
-              <div className="min-w-0">
+              <Link href={`/console/workflow/${instance.id}`} className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">
                   {nameOf(instance.definition.code) ?? instance.definition.name}
                 </p>
@@ -69,7 +69,7 @@ async function MyApplications() {
                     timeZone: "Asia/Shanghai",
                   }).format(instance.startedAt)}
                 </p>
-              </div>
+              </Link>
               <span
                 className={`shrink-0 rounded-full px-2.5 py-1 text-xs ${
                   instance.status === "APPROVED"
@@ -81,7 +81,8 @@ async function MyApplications() {
               >
                 {STATUS_LABEL[instance.status] ?? instance.status}
               </span>
-            </Link>
+              {instance.status === "RUNNING" ? <CancelButton instanceId={instance.id} /> : null}
+            </div>
           ))}
         </div>
       )}

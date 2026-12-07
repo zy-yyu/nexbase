@@ -17,6 +17,7 @@ export type AuditAction =
   | "SERVICE_DELETE"
   | "FORM_SAVE"
   | "WORKFLOW_START"
+  | "WORKFLOW_CANCEL"
   | "WORKFLOW_APPROVE"
   | "WORKFLOW_REJECT";
 
@@ -73,6 +74,7 @@ export const AUDIT_LABELS: Record<AuditAction, string> = {
   SERVICE_DELETE: "删除事项",
   FORM_SAVE: "保存表单",
   WORKFLOW_START: "发起流程",
+  WORKFLOW_CANCEL: "撤回申请",
   WORKFLOW_APPROVE: "审批同意",
   WORKFLOW_REJECT: "审批驳回",
 };

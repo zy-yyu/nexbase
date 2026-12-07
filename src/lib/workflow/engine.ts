@@ -290,3 +290,73 @@ export async function completeTask(input: CompleteInput): Promise<EngineResult<{
     return { ok: false, error: (error as Error).message };
   }
 }
+
+export type CancelInput = {
+  tenantId: string;
+  instanceId: string;
+  actorId: string;
+  comment?: string;
+};
+
+/**
+ * 发起人撤回申请：只能撤回自己发起、且仍在进行中的流程。
+ * 待办任务一并关闭，避免处理人看到已经作废的单子。
+ */
+export async function cancelInstance(input: CancelInput): Promise<EngineResult<{ instanceId: string }>> {
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const instance = await tx.workflowInstance.findFirst({
+        where: { id: input.instanceId, tenantId: input.tenantId },
+        include: { definition: { select: { name: true } } },
+      });
+
+      if (!instance) return { ok: false, error: "流程实例不存在" };
+      if (instance.initiatorId !== input.actorId) return { ok: false, error: "只有发起人可以撤回申请" };
+      if (instance.status !== "RUNNING") return { ok: false, error: "该申请已结束，无法撤回" };
+
+      const pending = await tx.workflowTask.findMany({
+        where: { instanceId: instance.id, status: "PENDING" },
+        select: { id: true, assigneeId: true, nodeName: true },
+      });
+
+      if (pending.length > 0) {
+        await tx.workflowTask.updateMany({
+          where: { instanceId: instance.id, status: "PENDING" },
+          data: { status: "CANCELED", completedAt: new Date(), comment: "发起人撤回" },
+        });
+      }
+
+      await tx.workflowInstance.update({
+        where: { id: instance.id },
+        data: { status: "CANCELED", endedAt: new Date(), currentNodeId: null },
+      });
+
+      await tx.workflowLog.create({
+        data: {
+          instanceId: instance.id,
+          nodeId: instance.currentNodeId ?? "start",
+          nodeName: pending[0]?.nodeName ?? "发起",
+          action: "CANCEL",
+          actorId: input.actorId,
+          comment: input.comment ?? "发起人撤回申请",
+        },
+      });
+
+      // 通知正在处理的人，避免他们点开一个已经作废的单子
+      for (const task of pending) {
+        await createNotification(tx, {
+          tenantId: input.tenantId,
+          userId: task.assigneeId,
+          type: "INSTANCE_FINISHED",
+          title: `申请已撤回：${instance.definition.name}`,
+          body: "发起人撤回了该申请，无需继续处理。",
+          link: `/console/workflow/${instance.id}`,
+        });
+      }
+
+      return { ok: true, data: { instanceId: instance.id } };
+    });
+  } catch (error) {
+    return { ok: false, error: (error as Error).message };
+  }
+}
