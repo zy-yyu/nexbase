@@ -57,6 +57,7 @@ model Tenant {
   serviceItems        ServiceItem[]
   knowledgeDocuments  KnowledgeDocument[]
   attachments         Attachment[]
+  notifications       Notification[]
 
   @@map("tenants")
 }
@@ -80,6 +81,7 @@ model User {
   auditLogs  AuditLog[]
   sessions   Session[]
   attachments Attachment[]
+  notifications Notification[]
 
   initiatedWorkflows WorkflowInstance[] @relation("Initiator")
   assignedTasks      WorkflowTask[]
@@ -394,6 +396,31 @@ model KnowledgeChunk {
   @@index([tenantId])
   @@index([documentId])
   @@map("knowledge_chunks")
+}
+
+// 站内通知：待办分派、流程办结、被驳回
+enum NotificationType {
+  TASK_ASSIGNED
+  INSTANCE_FINISHED
+  INSTANCE_REJECTED
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  tenantId  String           @map("tenant_id")
+  userId    String           @map("user_id")
+  type      NotificationType
+  title     String
+  body      String?
+  link      String?
+  readAt    DateTime?        @map("read_at")
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, userId, readAt])
+  @@map("notifications")
 }
 
 // 附件：表单中的文件字段与后续业务附件统一存放

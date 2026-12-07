@@ -1,8 +1,10 @@
+import { Suspense } from "react";
 import { CONSOLE_NAV } from "@/lib/navigation";
 import { logoutAction } from "@/lib/auth/actions";
 import { requireSession } from "@/lib/auth/session";
 import { SiteLogo } from "@/components/site/site-logo";
 import { NavLink } from "./nav-link";
+import { NotificationBell } from "./notification-bell";
 
 export async function ConsoleShell({ children }: { children: React.ReactNode }) {
   const session = await requireSession();
@@ -32,6 +34,9 @@ export async function ConsoleShell({ children }: { children: React.ReactNode }) 
             <p className="truncate text-xs text-muted">{session.tenant.name}</p>
           </div>
           <div className="flex items-center gap-4">
+            <Suspense fallback={<span className="h-8 w-8" />}>
+              <NotificationBell tenantId={session.tenant.id} userId={session.user.id} />
+            </Suspense>
             <span className="hidden rounded-full bg-surface px-3 py-1 text-xs text-muted sm:block">
               {session.roles.map((role) => role.name).join(" · ") || "无角色"}
             </span>
