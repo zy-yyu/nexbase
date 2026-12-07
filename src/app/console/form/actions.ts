@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth/session";
 import { formSchemaSchema } from "@/lib/form/schema";
+import { recordAudit } from "@/lib/audit";
 
 const CODE_RE = /^[a-z][a-z0-9-]{2,31}$/;
 
@@ -61,6 +62,15 @@ export async function saveFormAction(input: SaveFormInput): Promise<SaveFormResu
       },
     });
   }
+
+  await recordAudit({
+    tenantId: session.tenant.id,
+    userId: session.user.id,
+    action: "FORM_SAVE",
+    resource: "form_definition",
+    resourceId: code,
+    detail: { name, fields: parsed.data.fields.length },
+  });
 
   revalidatePath("/console/form");
   return { ok: true };

@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth/session";
 import { userInputSchema, validatePassword } from "@/lib/user/schema";
+import { recordAudit } from "@/lib/audit";
 
 export type UserResult = { ok: true } | { ok: false; error: string };
 
@@ -110,6 +111,15 @@ export async function saveUserAction(input: unknown, id?: string): Promise<UserR
     });
   }
 
+  await recordAudit({
+    tenantId,
+    userId: guard.session.user.id,
+    action: id ? "USER_UPDATE" : "USER_CREATE",
+    resource: "user",
+    resourceId: data.email,
+    detail: { name: data.name, roleCodes: data.roleCodes, status: data.status },
+  });
+
   revalidatePath("/console/system/users");
   return { ok: true };
 }
@@ -132,6 +142,15 @@ export async function toggleUserStatusAction(id: string): Promise<UserResult> {
     if (next === "DISABLED") {
       await tx.session.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date() } });
     }
+  });
+
+  await recordAudit({
+    tenantId: guard.session.tenant.id,
+    userId: guard.session.user.id,
+    action: "USER_TOGGLE",
+    resource: "user",
+    resourceId: id,
+    detail: { status: next },
   });
 
   revalidatePath("/console/system/users");

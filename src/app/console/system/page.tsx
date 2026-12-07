@@ -40,6 +40,13 @@ async function SystemOverview() {
       stat: `${forms} 张表单 · ${workflows} 条流程`,
       ready: true,
     },
+    {
+      href: "/console/system/audit",
+      title: "审计日志",
+      desc: "查询登录、权限变更、审批与配置操作，定位问题时看这里。",
+      stat: "最近 100 条",
+      ready: true,
+    },
   ];
 
   return (

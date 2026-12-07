@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth/session";
 import { serviceItemInputSchema } from "@/lib/service/schema";
+import { recordAudit } from "@/lib/audit";
 
 export type ServiceItemResult = { ok: true } | { ok: false; error: string };
 
@@ -74,6 +75,15 @@ export async function saveServiceItemAction(input: unknown, id?: string): Promis
     await prisma.serviceItem.create({ data: { tenantId, ...payload } });
   }
 
+  await recordAudit({
+    tenantId,
+    userId: guard.session.user.id,
+    action: id ? "SERVICE_UPDATE" : "SERVICE_CREATE",
+    resource: "service_item",
+    resourceId: data.code,
+    detail: { name: data.name, formCode: data.formCode, workflowCode: data.workflowCode },
+  });
+
   revalidatePath("/console/hall");
   revalidatePath("/console/system/service-items");
   return { ok: true };
@@ -90,9 +100,19 @@ export async function toggleServiceItemAction(id: string): Promise<ServiceItemRe
   });
   if (!item) return { ok: false, error: "事项不存在" };
 
+  const nextStatus = item.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
   await prisma.serviceItem.update({
     where: { id: item.id },
-    data: { status: item.status === "ACTIVE" ? "INACTIVE" : "ACTIVE" },
+    data: { status: nextStatus },
+  });
+
+  await recordAudit({
+    tenantId: guard.session.tenant.id,
+    userId: guard.session.user.id,
+    action: "SERVICE_TOGGLE",
+    resource: "service_item",
+    resourceId: id,
+    detail: { status: nextStatus },
   });
 
   revalidatePath("/console/hall");
@@ -112,6 +132,14 @@ export async function deleteServiceItemAction(id: string): Promise<ServiceItemRe
   if (!item) return { ok: false, error: "事项不存在" };
 
   await prisma.serviceItem.delete({ where: { id: item.id } });
+
+  await recordAudit({
+    tenantId: guard.session.tenant.id,
+    userId: guard.session.user.id,
+    action: "SERVICE_DELETE",
+    resource: "service_item",
+    resourceId: id,
+  });
 
   revalidatePath("/console/hall");
   revalidatePath("/console/system/service-items");

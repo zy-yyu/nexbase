@@ -1,0 +1,78 @@
+import type { Prisma } from "@/generated/prisma/client";
+import { headers } from "next/headers";
+import { prisma } from "@/lib/db";
+
+export type AuditAction =
+  | "LOGIN"
+  | "LOGIN_FAILED"
+  | "LOGOUT"
+  | "USER_CREATE"
+  | "USER_UPDATE"
+  | "USER_TOGGLE"
+  | "USER_RESET_PASSWORD"
+  | "ROLE_PERMISSIONS_UPDATE"
+  | "SERVICE_CREATE"
+  | "SERVICE_UPDATE"
+  | "SERVICE_TOGGLE"
+  | "SERVICE_DELETE"
+  | "FORM_SAVE"
+  | "WORKFLOW_START"
+  | "WORKFLOW_APPROVE"
+  | "WORKFLOW_REJECT";
+
+export type AuditInput = {
+  tenantId: string;
+  userId?: string | null;
+  action: AuditAction;
+  resource: string;
+  resourceId?: string | null;
+  detail?: Record<string, unknown>;
+};
+
+/**
+ * 写一条审计日志。
+ * 失败不抛错：审计不能阻断业务，但会在服务端日志里留下痕迹。
+ */
+export async function recordAudit(input: AuditInput): Promise<void> {
+  try {
+    const headerList = await headers();
+    const forwarded = headerList.get("x-forwarded-for");
+    const ip = forwarded?.split(",")[0]?.trim() ?? headerList.get("x-real-ip") ?? null;
+    const userAgent = headerList.get("user-agent")?.slice(0, 200) ?? null;
+
+    await prisma.auditLog.create({
+      data: {
+        tenantId: input.tenantId,
+        userId: input.userId ?? null,
+        action: input.action,
+        resource: input.resource,
+        resourceId: input.resourceId ?? null,
+        detail: (input.detail ?? undefined) as Prisma.InputJsonValue | undefined,
+        ip,
+        userAgent,
+      },
+    });
+  } catch (error) {
+    console.error("[audit] 写入失败", error);
+  }
+}
+
+/** 动作的中文名，列表与筛选共用 */
+export const AUDIT_LABELS: Record<AuditAction, string> = {
+  LOGIN: "登录",
+  LOGIN_FAILED: "登录失败",
+  LOGOUT: "退出登录",
+  USER_CREATE: "新建账号",
+  USER_UPDATE: "修改账号",
+  USER_TOGGLE: "启停账号",
+  USER_RESET_PASSWORD: "重置密码",
+  ROLE_PERMISSIONS_UPDATE: "调整角色权限",
+  SERVICE_CREATE: "新建事项",
+  SERVICE_UPDATE: "修改事项",
+  SERVICE_TOGGLE: "启停事项",
+  SERVICE_DELETE: "删除事项",
+  FORM_SAVE: "保存表单",
+  WORKFLOW_START: "发起流程",
+  WORKFLOW_APPROVE: "审批同意",
+  WORKFLOW_REJECT: "审批驳回",
+};
