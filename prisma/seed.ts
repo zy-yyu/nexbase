@@ -224,14 +224,18 @@ async function seedTenant(spec: TenantSpec, permissionIds: Map<string, string>) 
     });
     roleIds.set(role.code, row.id);
 
-    await prisma.rolePermission.deleteMany({ where: { roleId: row.id } });
-    await prisma.rolePermission.createMany({
-      data: role.permissions.map((code) => ({
-        roleId: row.id,
-        permissionId: permissionIds.get(code) as string,
-      })),
-      skipDuplicates: true,
-    });
+    // 只给"还没有任何权限"的角色做初始化。
+    // 否则每次部署执行 seed 都会把管理员在界面上调整过的权限清空。
+    const granted = await prisma.rolePermission.count({ where: { roleId: row.id } });
+    if (granted === 0) {
+      await prisma.rolePermission.createMany({
+        data: role.permissions.map((code) => ({
+          roleId: row.id,
+          permissionId: permissionIds.get(code) as string,
+        })),
+        skipDuplicates: true,
+      });
+    }
   }
 
   for (const user of spec.users) {
@@ -476,8 +480,10 @@ const DEMO_DOCUMENTS = [
 ];
 
 async function seedKnowledge(tenantId: string) {
-  await prisma.knowledgeChunk.deleteMany({ where: { tenantId } });
-  await prisma.knowledgeDocument.deleteMany({ where: { tenantId } });
+  // 已有文档时不再灌入：seed 是初始化，不是覆盖。
+  // 否则每次部署都会删掉运营人员后来补充的知识库内容。
+  const existing = await prisma.knowledgeDocument.count({ where: { tenantId } });
+  if (existing > 0) return;
 
   for (const doc of DEMO_DOCUMENTS) {
     const created = await prisma.knowledgeDocument.create({
