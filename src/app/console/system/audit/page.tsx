@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/auth/session";
 import { AUDIT_LABELS, type AuditAction } from "@/lib/audit";
+import { EmptyState, PageHeader } from "@/components/console/ui";
 
 export const metadata: Metadata = {
   title: "审计日志",
@@ -48,12 +49,10 @@ async function AuditList({ action, q, days }: { action?: string; q?: string; day
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">审计日志</h1>
-        <p className="mt-1 text-sm text-muted">
-          记录登录、账号与权限变更、事项与流程操作。最多展示最近 100 条。
-        </p>
-      </div>
+      <PageHeader
+        title="审计日志"
+        description="记录登录、账号与权限变更、事项与流程操作。最多展示最近 100 条。"
+      />
 
       <form className="flex flex-wrap items-center gap-3" action="/console/system/audit">
         <select name="action" defaultValue={action ?? ""} className={inputClass}>
@@ -83,9 +82,7 @@ async function AuditList({ action, q, days }: { action?: string; q?: string; day
       </form>
 
       {logs.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-line p-10 text-center text-sm text-muted">
-          没有符合条件的记录。
-        </div>
+        <EmptyState title="没有符合条件的记录" description="放宽时间范围，或清空筛选条件再试。" />
       ) : (
         <ul className="space-y-2">
           {logs.map((log) => (

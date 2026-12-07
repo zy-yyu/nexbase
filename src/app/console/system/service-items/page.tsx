@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/auth/session";
+import { EmptyState, PageHeader } from "@/components/console/ui";
 import { ItemRowActions } from "./item-row-actions";
 
 export const metadata: Metadata = {
@@ -27,23 +28,21 @@ async function ServiceItemList() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">事项管理</h1>
-          <p className="mt-1 text-sm text-muted">事项 = 表单 + 流程。配置后立即出现在办事大厅。</p>
-        </div>
-        <Link
-          href="/console/system/service-items/new"
-          className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-strong"
-        >
-          新建事项
-        </Link>
-      </div>
+      <PageHeader
+        title="事项管理"
+        description="事项 = 表单 + 流程。配置后立即出现在办事大厅。"
+        actions={
+          <Link
+            href="/console/system/service-items/new"
+            className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-strong"
+          >
+            新建事项
+          </Link>
+        }
+      />
 
       {items.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-line p-10 text-center text-sm text-muted">
-          还没有事项。点右上角「新建事项」开始配置。
-        </div>
+        <EmptyState title="还没有事项" description="点右上角「新建事项」，选一张表单和一条流程即可。" />
       ) : (
         <div className="overflow-hidden rounded-xl border border-line">
           <table className="w-full text-sm">
