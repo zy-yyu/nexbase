@@ -23,7 +23,6 @@ console.log("2) 流程列表：" + rows + " 条 —— " + names.join(" / "));
 await page.goto(base + "/console/system/workflows/new", { waitUntil: "domcontentloaded" });
 await page.waitForSelector("#name", { timeout: 20000 });
 const preview = await page.locator("text=流程预览").count();
-const nodeRows = await page.locator("text=审批节点").count();
 console.log("3) 新建页可打开，预览区块：" + (preview > 0 ? "有" : "无"));
 
 await browser.close();
