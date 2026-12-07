@@ -1,0 +1,155 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/db";
+import { getSession } from "@/lib/auth/session";
+import { recordAudit } from "@/lib/audit";
+import { workflowSchemaSchema } from "@/lib/workflow/schema";
+
+export type WorkflowResult = { ok: true } | { ok: false; error: string };
+
+const CODE_RE = /^[a-z][a-z0-9-]{2,31}$/;
+
+async function guard() {
+  const session = await getSession();
+  if (!session) return { session: null, error: "登录已失效，请重新登录" as const };
+  if (!session.permissions.includes("system")) {
+    return { session: null, error: "没有系统管理权限" as const };
+  }
+  return { session, error: null };
+}
+
+export type SaveWorkflowInput = {
+  code: string;
+  name: string;
+  description?: string;
+  status: "DRAFT" | "PUBLISHED";
+  schema: unknown;
+};
+
+/** 新建或修改流程定义；修改时版本号自增 */
+export async function saveWorkflowAction(input: SaveWorkflowInput, id?: string): Promise<WorkflowResult> {
+  const check = await guard();
+  if (!check.session) return { ok: false, error: check.error };
+
+  const code = input.code.trim().toLowerCase();
+  if (!CODE_RE.test(code)) {
+    return { ok: false, error: "流程编码需以小写字母开头，仅含小写字母、数字与短横线，长度 3-32" };
+  }
+
+  const name = input.name.trim();
+  if (!name) return { ok: false, error: "请填写流程名称" };
+
+  const parsed = workflowSchemaSchema.safeParse(input.schema);
+  if (!parsed.success) {
+    return { ok: false, error: `流程定义不合法：${parsed.error.issues[0]?.message ?? "未知错误"}` };
+  }
+
+  const tenantId = check.session.tenant.id;
+
+  if (id) {
+    const existing = await prisma.workflowDefinition.findFirst({ where: { id, tenantId } });
+    if (!existing) return { ok: false, error: "流程不存在" };
+
+    const conflict = await prisma.workflowDefinition.findFirst({
+      where: { tenantId, code, id: { not: id } },
+      select: { id: true },
+    });
+    if (conflict) return { ok: false, error: "该编码已被其他流程占用" };
+
+    await prisma.workflowDefinition.update({
+      where: { id },
+      data: {
+        code,
+        name,
+        description: input.description?.trim() || null,
+        status: input.status,
+        schema: parsed.data,
+        version: { increment: 1 },
+      },
+    });
+  } else {
+    const existing = await prisma.workflowDefinition.findUnique({
+      where: { tenantId_code: { tenantId, code } },
+      select: { id: true },
+    });
+    if (existing) return { ok: false, error: "该编码已存在" };
+
+    await prisma.workflowDefinition.create({
+      data: {
+        tenantId,
+        code,
+        name,
+        description: input.description?.trim() || null,
+        status: input.status,
+        schema: parsed.data,
+      },
+    });
+  }
+
+  await recordAudit({
+    tenantId,
+    userId: check.session.user.id,
+    action: "FORM_SAVE",
+    resource: "workflow_definition",
+    resourceId: code,
+    detail: { name, nodes: parsed.data.nodes.length, edges: parsed.data.edges.length },
+  });
+
+  revalidatePath("/console/system/workflows");
+  return { ok: true };
+}
+
+/** 发布或退回草稿；未发布的流程不能被事项引用 */
+export async function setWorkflowStatusAction(id: string, status: "DRAFT" | "PUBLISHED"): Promise<WorkflowResult> {
+  const check = await guard();
+  if (!check.session) return { ok: false, error: check.error };
+
+  const existing = await prisma.workflowDefinition.findFirst({
+    where: { id, tenantId: check.session.tenant.id },
+    select: { id: true },
+  });
+  if (!existing) return { ok: false, error: "流程不存在" };
+
+  await prisma.workflowDefinition.update({ where: { id }, data: { status } });
+
+  await recordAudit({
+    tenantId: check.session.tenant.id,
+    userId: check.session.user.id,
+    action: "SERVICE_TOGGLE",
+    resource: "workflow_definition",
+    resourceId: id,
+    detail: { status },
+  });
+
+  revalidatePath("/console/system/workflows");
+  return { ok: true };
+}
+
+/** 删除流程；已有实例的流程不允许删除，避免历史记录断链 */
+export async function deleteWorkflowAction(id: string): Promise<WorkflowResult> {
+  const check = await guard();
+  if (!check.session) return { ok: false, error: check.error };
+
+  const existing = await prisma.workflowDefinition.findFirst({
+    where: { id, tenantId: check.session.tenant.id },
+    include: { _count: { select: { instances: true } } },
+  });
+  if (!existing) return { ok: false, error: "流程不存在" };
+  if (existing._count.instances > 0) {
+    return { ok: false, error: `该流程已有 ${existing._count.instances} 条实例，不能删除，可改为草稿` };
+  }
+
+  await prisma.workflowDefinition.delete({ where: { id } });
+
+  await recordAudit({
+    tenantId: check.session.tenant.id,
+    userId: check.session.user.id,
+    action: "SERVICE_DELETE",
+    resource: "workflow_definition",
+    resourceId: id,
+  });
+
+  revalidatePath("/console/system/workflows");
+  return { ok: true };
+}
