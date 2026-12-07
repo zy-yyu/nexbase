@@ -31,14 +31,14 @@ async function SystemOverview() {
       title: "用户管理",
       desc: "新增账号、分配角色、停用离职人员。",
       stat: `${users} 个账号`,
-      ready: false,
+      ready: true,
     },
     {
       href: "/console/system/roles",
       title: "角色权限",
       desc: "定义角色与权限码，控制每个角色能看到哪些菜单。",
       stat: `${forms} 张表单 · ${workflows} 条流程`,
-      ready: false,
+      ready: true,
     },
   ];
 
