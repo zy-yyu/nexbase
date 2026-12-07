@@ -41,12 +41,15 @@ try {
   // 1. 官网
   const home = await page.goto(base + "/", { waitUntil: "domcontentloaded", timeout: 30000 });
   const title = await page.title();
-  home?.ok() ? pass("官网可访问", "状态 " + home.status()) : fail("官网可访问", "状态 " + home?.status());
-  title.includes("云枢") ? pass("标题包含站点名", title.slice(0, 40)) : fail("标题包含站点名", title);
+  if (home?.ok()) pass("官网可访问", "状态 " + home.status());
+  else fail("官网可访问", "状态 " + home?.status());
+  if (title.includes("云枢")) pass("标题包含站点名", title.slice(0, 40));
+  else fail("标题包含站点名", title);
 
   // 2. 404
   const missing = await page.goto(base + "/this-page-does-not-exist", { waitUntil: "domcontentloaded" });
-  missing?.status() === 404 ? pass("不存在页面返回 404") : fail("不存在页面返回 404", String(missing?.status()));
+  if (missing?.status() === 404) pass("不存在页面返回 404");
+  else fail("不存在页面返回 404", String(missing?.status()));
 
   // 3. 管理员登录并访问控制台
   await login(page, "admin@demo.edu", "Admin@123");
@@ -55,7 +58,8 @@ try {
   await page.goto(base + "/console/system", { waitUntil: "domcontentloaded" });
   const hasDept = (await page.locator("text=部门管理").count()) > 0;
   const hasForm = (await page.locator("text=表单管理").count()) > 0;
-  hasDept && hasForm ? pass("系统管理模块完整") : fail("系统管理模块完整", `部门=${hasDept} 表单=${hasForm}`);
+  if (hasDept && hasForm) pass("系统管理模块完整");
+  else fail("系统管理模块完整", `部门=${hasDept} 表单=${hasForm}`);
 
   // 4. 学生提交申请
   const student = await newPage();
@@ -75,7 +79,8 @@ try {
   // 5. 我的申请可见
   await student.waitForSelector("text=我的申请", { timeout: 20000 });
   const mineText = await student.locator("main").innerText();
-  mineText.includes("审批中") ? pass("我的申请显示审批中") : fail("我的申请显示审批中");
+  if (mineText.includes("审批中")) pass("我的申请显示审批中");
+  else fail("我的申请显示审批中");
 
   // 6. 教师审批
   const teacher = await newPage();
@@ -89,16 +94,16 @@ try {
     await approveBtn.click();
     await teacher.waitForTimeout(2000);
     const pendingAfter = await teacher.locator("article").count();
-    pendingAfter < pendingBefore
-      ? pass("教师审批后待办减少", `${pendingBefore} → ${pendingAfter}`)
-      : fail("教师审批后待办减少", `${pendingBefore} → ${pendingAfter}`);
+    if (pendingAfter < pendingBefore) pass("教师审批后待办减少", `${pendingBefore} → ${pendingAfter}`);
+    else fail("教师审批后待办减少", `${pendingBefore} → ${pendingAfter}`);
   } else {
     fail("教师有可审批的待办");
   }
 
   // 7. 已登录用户访问不存在的控制台页面
   const notFound = await page.goto(base + "/console/nope", { waitUntil: "domcontentloaded" });
-  notFound?.status() === 404 ? pass("控制台内 404 正常") : fail("控制台内 404 正常", String(notFound?.status()));
+  if (notFound?.status() === 404) pass("控制台内 404 正常");
+  else fail("控制台内 404 正常", String(notFound?.status()));
 } catch (error) {
   fail("执行中断", error.message.slice(0, 120));
 } finally {
