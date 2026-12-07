@@ -303,6 +303,17 @@ export function FormDesigner({ initial }: { initial?: DesignerInitial }) {
                     />
                     半宽
                   </label>
+                  {current.type === "file" ? (
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={current.multiple ?? false}
+                        onChange={(e) => patchField(selected as number, { multiple: e.target.checked })}
+                        className="size-4 accent-[color:var(--brand)]"
+                      />
+                      允许多个附件
+                    </label>
+                  ) : null}
                 </div>
 
                 {OPTION_TYPES.includes(current.type) ? (

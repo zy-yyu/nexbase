@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateValues, type FormSchema } from "./schema";
+import { MAX_FILES, validateValues, type FormSchema } from "./schema";
 
 const schema: FormSchema = {
   title: "测试表单",
@@ -87,5 +87,54 @@ describe("validateValues", () => {
     const result = validateValues(schema, { name: "  张三  ", type: "a" });
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.data.name).toBe("张三");
+  });
+});
+
+describe("多附件字段", () => {
+  const multi: FormSchema = {
+    title: "多附件",
+    fields: [{ id: "attach", type: "file", label: "证明材料", multiple: true }],
+  };
+
+  it("接受多个有效附件 id", () => {
+    const result = validateValues(multi, { attach: ["abcdefgh", "ijklmnop"] });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.data.attach).toEqual(["abcdefgh", "ijklmnop"]);
+  });
+
+  it("单个字符串会规范成数组", () => {
+    const result = validateValues(multi, { attach: "abcdefgh" });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.data.attach).toEqual(["abcdefgh"]);
+  });
+
+  it("超过上限时报错", () => {
+    const tooMany = Array.from({ length: MAX_FILES + 1 }, (_, i) => `fileid${String(i).padStart(3, "0")}`);
+    const result = validateValues(multi, { attach: tooMany });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.errors.attach).toContain(`最多上传 ${MAX_FILES}`);
+  });
+
+  it("含非法 id 时报错", () => {
+    const result = validateValues(multi, { attach: ["abcdefgh", "bad id!"] });
+    expect(result.ok).toBe(false);
+  });
+
+  it("必填但为空时报错", () => {
+    const required: FormSchema = {
+      title: "多附件",
+      fields: [{ id: "attach", type: "file", label: "证明材料", multiple: true, required: true }],
+    };
+    expect(validateValues(required, { attach: [] }).ok).toBe(false);
+  });
+
+  it("单选附件字段仍按字符串处理", () => {
+    const single: FormSchema = {
+      title: "单附件",
+      fields: [{ id: "attach", type: "file", label: "证明材料" }],
+    };
+    const result = validateValues(single, { attach: "abcdefgh" });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.data.attach).toBe("abcdefgh");
   });
 });

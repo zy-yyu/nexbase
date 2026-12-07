@@ -10,6 +10,7 @@ import {
   type FormValues,
 } from "@/lib/form/schema";
 import { FileUpload } from "@/components/upload/file-upload";
+import { MultiFileUpload } from "@/components/upload/multi-file-upload";
 
 export type SubmitResult = {
   ok: boolean;
@@ -89,6 +90,12 @@ export function FormRenderer({
 
     switch (field.type) {
       case "file":
+        if (field.multiple) {
+          const ids = Array.isArray(values[field.id])
+            ? (values[field.id] as unknown[]).map(String)
+            : [];
+          return <MultiFileUpload value={ids} onChange={(next) => update(field.id, next)} />;
+        }
         return (
           <FileUpload
             value={typeof values[field.id] === "string" && values[field.id] ? String(values[field.id]) : null}

@@ -17,6 +17,9 @@ export const FIELD_TYPES = [
 
 export type FieldType = (typeof FIELD_TYPES)[number];
 
+/** 多附件字段最多允许的附件数量 */
+export const MAX_FILES = 9;
+
 const optionSchema = z.object({
   label: z.string().min(1),
   value: z.string().min(1),
@@ -51,6 +54,8 @@ const fieldSchema = z.object({
     .optional(),
   width: z.enum(["full", "half"]).optional(),
   rows: z.number().int().positive().optional(),
+  /** 仅 file 字段使用：允许上传多个附件 */
+  multiple: z.boolean().optional(),
 });
 
 export const formSchemaSchema = z.object({
@@ -134,8 +139,31 @@ export function validateValues(schema: FormSchema, raw: FormValues): ValidationR
 
     // 附件字段存的是附件 id，不在客户端校验是否存在（由服务端按租户复核）
     if (field.type === "file") {
+      const idPattern = /^[A-Za-z0-9_-]{8,40}$/;
+
+      if (field.multiple) {
+        const list = (Array.isArray(value) ? value : [value])
+          .map((item) => String(item).trim())
+          .filter(Boolean);
+
+        if (list.length === 0) {
+          if (field.required) errors[field.id] = requiredMessage(field);
+          continue;
+        }
+        if (list.length > MAX_FILES) {
+          errors[field.id] = `${field.label}最多上传 ${MAX_FILES} 个附件`;
+          continue;
+        }
+        if (list.some((id) => !idPattern.test(id))) {
+          errors[field.id] = `${field.label}附件无效，请重新上传`;
+          continue;
+        }
+        data[field.id] = list;
+        continue;
+      }
+
       const fileId = String(value).trim();
-      if (!/^[A-Za-z0-9_-]{8,40}$/.test(fileId)) {
+      if (!idPattern.test(fileId)) {
         errors[field.id] = `${field.label}附件无效，请重新上传`;
         continue;
       }

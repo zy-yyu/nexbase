@@ -91,6 +91,19 @@ async function InstanceDetail({ id }: { id: string }) {
       const option = field.options?.find((item) => String(item.value) === String(value));
       return option?.label ?? formatValue(value);
     }
+    if (field?.type === "file") {
+      const ids = (Array.isArray(value) ? value : [value]).map(String).filter(Boolean);
+      if (ids.length === 0) return "—";
+      return (
+        <span className="flex flex-wrap gap-x-3 gap-y-1">
+          {ids.map((id, index) => (
+            <a key={id} href={`/api/files/${id}`} target="_blank" rel="noreferrer" className="text-brand hover:underline">
+              附件 {index + 1}
+            </a>
+          ))}
+        </span>
+      );
+    }
     if (field?.type === "checkbox" && Array.isArray(value)) {
       return value
         .map((item) => field.options?.find((option) => String(option.value) === String(item))?.label ?? String(item))

@@ -37,7 +37,6 @@ console.log("2) 撤回前，审批人待办：" + beforeCount + " 条");
 // 3. 学生撤回最新一条（列表按时间倒序，第一行就是刚提交的）
 await student.goto(base + "/console/hall/mine", { waitUntil: "domcontentloaded" });
 await student.waitForSelector("button:has-text('撤回')", { timeout: 20000 });
-const firstStatusBefore = (await student.locator("main").innerText()).split("\n").slice(4, 8).join(" ");
 student.once("dialog", (d) => d.accept());
 await student.locator("button:has-text('撤回')").first().click();
 await student.waitForTimeout(2500);
