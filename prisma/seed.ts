@@ -10,6 +10,20 @@ import {
 } from "../src/generated/prisma/client";
 import { chunkText } from "../src/lib/ai/chunker";
 
+/**
+ * 种子数据可通过环境变量定制：
+ *   SEED_TENANT_CODE / SEED_TENANT_NAME   首个租户
+ *   SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD  首个管理员
+ *   SEED_MINIMAL=1   只建一个租户与一个管理员，不灌演示表单、流程、知识库
+ */
+const PRIMARY = {
+  code: process.env.SEED_TENANT_CODE?.trim() || "demo",
+  name: process.env.SEED_TENANT_NAME?.trim() || "云枢演示大学",
+  adminEmail: process.env.SEED_ADMIN_EMAIL?.trim() || "admin@demo.edu",
+  adminPassword: process.env.SEED_ADMIN_PASSWORD?.trim() || "Admin@123",
+};
+const MINIMAL = process.env.SEED_MINIMAL === "1";
+
 const adapter = new PrismaPg({
   connectionString: process.env.DATABASE_URL as string,
 });
@@ -63,8 +77,8 @@ type TenantSpec = {
 
 const TENANTS: TenantSpec[] = [
   {
-    code: "demo",
-    name: "云枢演示大学",
+    code: PRIMARY.code,
+    name: PRIMARY.name,
     departments: [
       { code: "xxgc", name: "信息工程学院" },
       { code: "cs", name: "计算机科学系", parent: "xxgc" },
@@ -107,12 +121,14 @@ const TENANTS: TenantSpec[] = [
         permissions: ["console", "hall", "assistant"],
       },
     ],
-    users: [
-      { email: "admin@demo.edu", name: "平台管理员", password: "Admin@123", role: "platform_admin" },
-      { email: "dean@demo.edu", name: "信息工程学院管理员", password: "Dean@123", role: "tenant_admin", department: "xxgc" },
-      { email: "teacher@demo.edu", name: "张老师", password: "Teacher@123", role: "approver", department: "cs" },
-      { email: "student@demo.edu", name: "李同学", password: "Student@123", role: "student", department: "cs" },
-    ],
+    users: MINIMAL
+      ? [{ email: PRIMARY.adminEmail, name: "管理员", password: PRIMARY.adminPassword, role: "platform_admin" }]
+      : [
+          { email: PRIMARY.adminEmail, name: "平台管理员", password: PRIMARY.adminPassword, role: "platform_admin" },
+          { email: "dean@demo.edu", name: "信息工程学院管理员", password: "Dean@123", role: "tenant_admin", department: "xxgc" },
+          { email: "teacher@demo.edu", name: "张老师", password: "Teacher@123", role: "approver", department: "cs" },
+          { email: "student@demo.edu", name: "李同学", password: "Student@123", role: "student", department: "cs" },
+        ],
   },
   {
     code: "qinglan",
@@ -542,10 +558,12 @@ async function seedForms(tenantId: string) {
 
 async function main() {
   const permissionIds = await seedPermissions();
-  for (const spec of TENANTS) {
+  const tenants = MINIMAL ? TENANTS.slice(0, 1) : TENANTS;
+
+  for (const spec of tenants) {
     const tenantId = await seedTenant(spec, permissionIds);
     console.log(`[seed] 租户 ${spec.name} (${spec.code}) -> ${tenantId}`);
-    if (spec.code === "demo") {
+    if (!MINIMAL && spec.code === PRIMARY.code) {
       await seedForms(tenantId);
       await seedWorkflows(tenantId);
       await seedServices(tenantId);
@@ -553,6 +571,7 @@ async function main() {
       console.log("[seed] 演示表单、流程与事项已写入");
     }
   }
+  if (MINIMAL) console.log("[seed] 精简模式：未灌入演示表单、流程与知识库");
 
   const counts = {
     tenants: await prisma.tenant.count(),
