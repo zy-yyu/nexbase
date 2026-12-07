@@ -11,6 +11,7 @@ export const FIELD_TYPES = [
   "radio",
   "checkbox",
   "switch",
+  "file",
   "divider",
 ] as const;
 
@@ -128,6 +129,17 @@ export function validateValues(schema: FormSchema, raw: FormValues): ValidationR
 
     if (field.type === "switch") {
       data[field.id] = value === true || value === "true";
+      continue;
+    }
+
+    // 附件字段存的是附件 id，不在客户端校验是否存在（由服务端按租户复核）
+    if (field.type === "file") {
+      const fileId = String(value).trim();
+      if (!/^[A-Za-z0-9_-]{8,40}$/.test(fileId)) {
+        errors[field.id] = `${field.label}附件无效，请重新上传`;
+        continue;
+      }
+      data[field.id] = fileId;
       continue;
     }
 

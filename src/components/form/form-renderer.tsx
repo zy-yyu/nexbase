@@ -9,6 +9,7 @@ import {
   type FormSchema,
   type FormValues,
 } from "@/lib/form/schema";
+import { FileUpload } from "@/components/upload/file-upload";
 
 export type SubmitResult = {
   ok: boolean;
@@ -87,6 +88,13 @@ export function FormRenderer({
     };
 
     switch (field.type) {
+      case "file":
+        return (
+          <FileUpload
+            value={typeof values[field.id] === "string" && values[field.id] ? String(values[field.id]) : null}
+            onChange={(id) => update(field.id, id ?? "")}
+          />
+        );
       case "textarea":
         return (
           <textarea
