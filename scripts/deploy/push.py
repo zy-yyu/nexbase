@@ -25,8 +25,18 @@ for part in parts:
     except IOError:
         sftp.mkdir(current)
 
-sftp.put(local_path, remote_path)
+# 脚本类文件统一转成 LF：Windows 的 CRLF 会让 bash 报
+# "set: pipefail: invalid option name" 之类的怪错误
+if remote_path.endswith(".sh"):
+    with open(local_path, "r", encoding="utf-8", newline="") as fh:
+        content = fh.read().replace("\r\n", "\n")
+    with sftp.open(remote_path, "w") as remote:
+        remote.write(content)
+    print("uploaded (LF normalized) %s -> %s" % (local_path, remote_path))
+else:
+    sftp.put(local_path, remote_path)
+
 size = sftp.stat(remote_path).st_size
-print("uploaded %s -> %s (%d bytes)" % (local_path, remote_path, size))
+print("size: %d bytes" % size)
 sftp.close()
 client.close()
