@@ -2,14 +2,23 @@
 set -euo pipefail
 cd /opt/nexbase/app
 
-# 镜像由 GitHub Actions 构建并推送到 ghcr.io。
-# 但国内直连 ghcr.io 及其镜像源时常不可用，所以每一步都限时，失败就回退本地构建。
+# 镜像来源优先级：
+#   1. 阿里云 ACR 专有网络地址（服务器同区域，内网拉取，最快且不计公网流量）
+#   2. 阿里云 ACR 公网地址
+#   3. ghcr.io 镜像加速
+#   4. 全部失败 → 服务器本地构建（带内存守卫）
+IMAGE_TAG="/zy-yyu/nexbase:latest"
 IMAGE_LOCAL="ghcr.io/zy-yyu/nexbase:latest"
-IMAGE_MIRRORS=(
+ACR_VPC="crpi-38bmeu3g678wiuei-vpc.cn-hangzhou.personal.cr.aliyuncs.com"
+ACR_PUBLIC="crpi-38bmeu3g678wiuei.cn-hangzhou.personal.cr.aliyuncs.com"
+PULL_TIMEOUT=90
+
+SOURCES=(
+  "${ACR_VPC}${IMAGE_TAG}"
+  "${ACR_PUBLIC}${IMAGE_TAG}"
   "${IMAGE_MIRROR:-ghcr.1ms.run/zy-yyu/nexbase:latest}"
   "$IMAGE_LOCAL"
 )
-PULL_TIMEOUT=120
 
 echo "=== $(date '+%H:%M:%S') 部署前检查 ==="
 FREE_MB=$(free -m | awk '/^Mem:/ {print $7}')
@@ -21,14 +30,12 @@ if [ "${DISK_FREE_GB}" -lt 3 ]; then
   exit 1
 fi
 
-echo "=== 拉取镜像（限时 ${PULL_TIMEOUT}s/源）==="
+echo "=== 拉取镜像（每源限时 ${PULL_TIMEOUT}s）==="
 PULLED=0
-for src in "${IMAGE_MIRRORS[@]}"; do
+for src in "${SOURCES[@]}"; do
   echo "尝试：$src"
   if timeout "$PULL_TIMEOUT" docker pull "$src" >/dev/null 2>&1; then
-    if [ "$src" != "$IMAGE_LOCAL" ]; then
-      docker tag "$src" "$IMAGE_LOCAL"
-    fi
+    docker tag "$src" "$IMAGE_LOCAL"
     PULLED=1
     echo "已拉取：$src"
     break
