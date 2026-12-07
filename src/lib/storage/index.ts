@@ -68,6 +68,9 @@ export async function uploadExists(storageKey: string): Promise<boolean> {
 
 /** 把用户上传的文件名收敛成安全的形式，仅用于展示与下载头 */
 export function sanitizeFilename(name: string): string {
-  const base = path.basename(name).replace(/[\\/:*?"<>|]/g, "_").trim();
+  // 先统一分隔符再取最后一段：Linux 下 path.basename 不认 Windows 的反斜杠
+  const normalized = name.replace(/\\/g, "/");
+  const lastSegment = normalized.split("/").filter(Boolean).pop() ?? normalized;
+  const base = lastSegment.replace(/[\\/:*?"<>|]/g, "_").trim();
   return base.slice(0, 120) || "未命名文件";
 }
