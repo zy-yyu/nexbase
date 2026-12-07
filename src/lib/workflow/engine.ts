@@ -7,6 +7,7 @@ import {
   type WorkflowNode,
   type WorkflowSchema,
 } from "./schema";
+import { createNotification, finishedText, rejectedText, taskText } from "@/lib/notification";
 
 type Tx = Prisma.TransactionClient;
 
@@ -67,9 +68,10 @@ async function advance(
     schema: WorkflowSchema;
     formData: Record<string, unknown> | null;
     actorId: string | null;
+    definitionName: string;
   },
 ) {
-  const { instanceId, tenantId, fromNodeId, schema, formData, actorId } = params;
+  const { instanceId, tenantId, fromNodeId, schema, formData, actorId, definitionName } = params;
   const next = pickNextNode(schema, fromNodeId, formData);
 
   if (!next) {
@@ -91,6 +93,22 @@ async function advance(
         comment: "流程结束",
       },
     });
+
+    const instance = await tx.workflowInstance.findUnique({
+      where: { id: instanceId },
+      select: { initiatorId: true },
+    });
+    if (instance) {
+      const text = finishedText(definitionName);
+      await createNotification(tx, {
+        tenantId,
+        userId: instance.initiatorId,
+        type: "INSTANCE_FINISHED",
+        title: text.title,
+        body: text.body,
+        link: `/console/workflow/${instanceId}`,
+      });
+    }
     return;
   }
 
@@ -121,6 +139,19 @@ async function advance(
       comment: `待办已分派`,
     },
   });
+
+  // 自己分派给自己就不打扰了
+  if (assigneeId !== actorId) {
+    const text = taskText(definitionName, next.name);
+    await createNotification(tx, {
+      tenantId,
+      userId: assigneeId,
+      type: "TASK_ASSIGNED",
+      title: text.title,
+      body: text.body,
+      link: `/console/workflow/${instanceId}`,
+    });
+  }
 }
 
 export async function startInstance(input: StartInput): Promise<EngineResult<{ instanceId: string }>> {
@@ -173,6 +204,7 @@ export async function startInstance(input: StartInput): Promise<EngineResult<{ i
         schema,
         formData: input.formData ?? null,
         actorId: input.initiatorId,
+        definitionName: definition.name,
       });
 
       return instance.id;
@@ -229,6 +261,16 @@ export async function completeTask(input: CompleteInput): Promise<EngineResult<{
           where: { id: task.instanceId },
           data: { status: "REJECTED", endedAt: new Date() },
         });
+
+        const text = rejectedText(task.instance.definition.name);
+        await createNotification(tx, {
+          tenantId: input.tenantId,
+          userId: task.instance.initiatorId,
+          type: "INSTANCE_REJECTED",
+          title: text.title,
+          body: text.body,
+          link: `/console/workflow/${task.instanceId}`,
+        });
         return;
       }
 
@@ -239,6 +281,7 @@ export async function completeTask(input: CompleteInput): Promise<EngineResult<{
         schema,
         formData: (task.instance.formData as Record<string, unknown> | null) ?? null,
         actorId: input.actorId,
+        definitionName: task.instance.definition.name,
       });
     });
 
