@@ -11,5 +11,5 @@ export const CONSOLE_NAV: NavItem[] = [
   { code: "assistant", label: "智能助手", href: "/console/assistant", ready: true },
   { code: "workflow", label: "流程管理", href: "/console/workflow", ready: true },
   { code: "form", label: "表单管理", href: "/console/form", ready: true },
-  { code: "system", label: "系统管理", href: "/console/system", ready: false },
+  { code: "system", label: "系统管理", href: "/console/system", ready: true },
 ];
