@@ -1,6 +1,6 @@
 import { chromium } from "playwright-core";
 
-const base = "http://127.0.0.1:3103";
+const base = process.argv[2] ?? "http://127.0.0.1:3103";
 const browser = await chromium.launch({ channel: "msedge", headless: true });
 
 async function login(email, password) {
