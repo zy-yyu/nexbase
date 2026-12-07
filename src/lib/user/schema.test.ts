@@ -56,8 +56,18 @@ describe("validatePassword", () => {
   });
 
   it("校验长度边界", () => {
-    expect(validatePassword("1234567", false)).toBe("密码至少 8 位");
-    expect(validatePassword("12345678", false)).toBeNull();
-    expect(validatePassword("x".repeat(73), false)).toBe("密码最多 72 位");
+    expect(validatePassword("Ab1@xyz", false)).toBe("密码至少 8 位");
+    expect(validatePassword("Abcd1234", false)).toBeNull();
+    expect(validatePassword("Abc1" + "x".repeat(70), false)).toBe("密码最多 72 位");
+  });
+
+  it("拒绝纯数字与常见弱口令", () => {
+    expect(validatePassword("11223344", false)).toContain("至少两类");
+    expect(validatePassword("12345678", false)).toContain("过于常见");
+    expect(validatePassword("password", false)).toContain("过于常见");
+  });
+
+  it("拒绝包含邮箱账号名的密码", () => {
+    expect(validatePassword("zhangsan2026", false, "zhangsan@demo.edu")).toContain("邮箱账号名");
   });
 });

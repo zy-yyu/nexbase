@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { recordAudit } from "@/lib/audit";
+import { checkLoginLock } from "./lockout";
 import { createSession, destroySession, getSession } from "./session";
 
 export type LoginState = { error: string; email?: string };
@@ -55,6 +56,15 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
       });
     }
     return { error: INVALID, email };
+  }
+
+  // 连续失败达到阈值直接锁定，不再做密码比对——避免继续被暴力尝试
+  const lock = await checkLoginLock(candidate.tenantId, candidate.id);
+  if (lock.locked) {
+    return {
+      error: `尝试次数过多，请在 ${lock.remainingMinutes} 分钟后重试`,
+      email,
+    };
   }
 
   const passwordMatches = await compare(password, candidate.passwordHash);
