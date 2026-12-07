@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth/session";
+import { recordAudit } from "@/lib/audit";
 
 export type RoleResult = { ok: true } | { ok: false; error: string };
 
@@ -37,6 +38,15 @@ export async function saveRolePermissionsAction(roleId: string, permissionCodes:
     await tx.rolePermission.createMany({
       data: permissions.map((permission) => ({ roleId, permissionId: permission.id })),
     });
+  });
+
+  await recordAudit({
+    tenantId: session.tenant.id,
+    userId: session.user.id,
+    action: "ROLE_PERMISSIONS_UPDATE",
+    resource: "role",
+    resourceId: roleId,
+    detail: { permissions: permissionCodes },
   });
 
   revalidatePath("/console/system/roles");

@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth/session";
 import { validatePassword } from "@/lib/user/schema";
+import { recordAudit } from "@/lib/audit";
 
 export type PasswordResult = { ok: true } | { ok: false; error: string };
 
@@ -26,6 +27,14 @@ export async function resetUserPasswordAction(id: string, password: string): Pro
   await prisma.$transaction(async (tx) => {
     await tx.user.update({ where: { id: user.id }, data: { passwordHash: await hash(password, 10) } });
     await tx.session.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date() } });
+  });
+
+  await recordAudit({
+    tenantId: session.tenant.id,
+    userId: session.user.id,
+    action: "USER_RESET_PASSWORD",
+    resource: "user",
+    resourceId: id,
   });
 
   revalidatePath("/console/system/users");

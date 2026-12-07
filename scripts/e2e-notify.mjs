@@ -28,7 +28,6 @@ console.log("1) 学生提交了一条事假申请");
 const teacher = await login("teacher@demo.edu", "Teacher@123");
 await teacher.goto(base + "/console/notifications", { waitUntil: "domcontentloaded" });
 await teacher.waitForSelector("text=待办：辅导员审批", { timeout: 20000 });
-const teacherUnread = await teacher.locator("text=未读").count();
 console.log("2) 审批人收到待办通知：是");
 
 const bellBadge = await teacher.locator("header a[aria-label*='未读']").count();

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getSession } from "@/lib/auth/session";
 import { completeTask } from "@/lib/workflow/engine";
+import { recordAudit } from "@/lib/audit";
 
 export type DecisionResult = { ok: boolean; error?: string };
 
@@ -24,6 +25,15 @@ export async function decideTaskAction(input: {
   });
 
   if (!result.ok) return { ok: false, error: result.error };
+
+  await recordAudit({
+    tenantId: session.tenant.id,
+    userId: session.user.id,
+    action: input.action === "approve" ? "WORKFLOW_APPROVE" : "WORKFLOW_REJECT",
+    resource: "workflow_instance",
+    resourceId: result.data.instanceId,
+    detail: { taskId: input.taskId, comment: input.comment ?? null },
+  });
 
   revalidatePath("/console/workflow");
   revalidatePath(`/console/workflow/${result.data.instanceId}`);

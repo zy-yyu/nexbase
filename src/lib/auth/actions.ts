@@ -4,7 +4,8 @@ import { compare } from "bcryptjs";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { createSession, destroySession } from "./session";
+import { recordAudit } from "@/lib/audit";
+import { createSession, destroySession, getSession } from "./session";
 
 export type LoginState = { error: string; email?: string };
 
@@ -43,11 +44,28 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   );
 
   if (!candidate) {
+    const known = users[0];
+    if (known) {
+      await recordAudit({
+        tenantId: known.tenantId,
+        userId: known.id,
+        action: "LOGIN_FAILED",
+        resource: "session",
+        detail: { email, reason: "账号不可用" },
+      });
+    }
     return { error: INVALID, email };
   }
 
   const passwordMatches = await compare(password, candidate.passwordHash);
   if (!passwordMatches) {
+    await recordAudit({
+      tenantId: candidate.tenantId,
+      userId: candidate.id,
+      action: "LOGIN_FAILED",
+      resource: "session",
+      detail: { email, reason: "密码错误" },
+    });
     return { error: INVALID, email };
   }
 
@@ -57,10 +75,32 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
     data: { lastLoginAt: new Date() },
   });
 
+  await recordAudit({
+    tenantId: candidate.tenantId,
+    userId: candidate.id,
+    action: "LOGIN",
+    resource: "session",
+    resourceId: candidate.id,
+    detail: { email },
+  });
+
   redirect("/console");
 }
 
 export async function logoutAction() {
+  const session = await getSession();
+
   await destroySession();
+
+  if (session) {
+    await recordAudit({
+      tenantId: session.tenant.id,
+      userId: session.user.id,
+      action: "LOGOUT",
+      resource: "session",
+      resourceId: session.user.id,
+    });
+  }
+
   redirect("/login");
 }
