@@ -9,6 +9,11 @@ services:
     network_mode: host
     env_file:
       - .env.production
+    environment:
+      # 上传的附件落在宿主机磁盘，容器重建不丢
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - ./uploads:/app/uploads
     healthcheck:
       test:
         [

@@ -56,6 +56,7 @@ model Tenant {
   workflowInstances   WorkflowInstance[]
   serviceItems        ServiceItem[]
   knowledgeDocuments  KnowledgeDocument[]
+  attachments         Attachment[]
 
   @@map("tenants")
 }
@@ -78,6 +79,7 @@ model User {
   roles      UserRole[]
   auditLogs  AuditLog[]
   sessions   Session[]
+  attachments Attachment[]
 
   initiatedWorkflows WorkflowInstance[] @relation("Initiator")
   assignedTasks      WorkflowTask[]
@@ -392,5 +394,23 @@ model KnowledgeChunk {
   @@index([tenantId])
   @@index([documentId])
   @@map("knowledge_chunks")
+}
+
+// 附件：表单中的文件字段与后续业务附件统一存放
+model Attachment {
+  id         String   @id @default(cuid())
+  tenantId   String   @map("tenant_id")
+  uploaderId String   @map("uploader_id")
+  filename   String
+  mimeType   String   @map("mime_type")
+  size       Int
+  storageKey String   @unique @map("storage_key")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  uploader User   @relation(fields: [uploaderId], references: [id])
+
+  @@index([tenantId, createdAt])
+  @@map("attachments")
 }
 

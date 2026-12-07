@@ -22,6 +22,7 @@ const TYPE_LABELS: Record<FieldType, string> = {
   radio: "单选",
   checkbox: "多选",
   switch: "开关",
+  file: "附件",
   divider: "分隔线",
 };
 
@@ -43,7 +44,7 @@ function makeField(type: FieldType, index: number): FormField {
     id: `${type}_${index}`,
     type,
     label: TYPE_LABELS[type],
-    width: type === "textarea" || type === "divider" ? "full" : "half",
+    width: type === "textarea" || type === "divider" || type === "file" ? "full" : "half",
   };
   if (OPTION_TYPES.includes(type)) {
     field.options = [
