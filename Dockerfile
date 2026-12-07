@@ -14,6 +14,9 @@ FROM base AS builder
 ENV DATABASE_URL="postgresql://build:build@127.0.0.1:5432/build"
 # 2 核 2G 的机器上必须限制堆与并发，否则构建会把宿主拖到无响应
 ENV NODE_OPTIONS="--max-old-space-size=768"
+# 跳过 next build 内置的 TypeScript 检查：这是构建里最吃内存的一步，
+# 而 CI 已经跑过 tsc --noEmit，服务器上再跑一遍既慢又容易把机器压垮。
+ENV SKIP_TYPE_CHECK=1
 
 RUN pnpm config set registry https://registry.npmmirror.com
 RUN pnpm config set store-dir /pnpm/store
