@@ -14,7 +14,7 @@ export type SessionRole = {
 export type SessionUser = {
   sessionId: string;
   tenant: { id: string; code: string; name: string };
-  user: { id: string; name: string; email: string };
+  user: { id: string; name: string; email: string; departmentId: string | null };
   roles: SessionRole[];
   permissions: string[];
 };
@@ -112,6 +112,7 @@ export const getSession = cache(async (): Promise<SessionUser | null> => {
       id: session.user.id,
       name: session.user.name,
       email: session.user.email,
+      departmentId: session.user.departmentId,
     },
     roles: session.user.roles.map((userRole) => ({
       code: userRole.role.code,

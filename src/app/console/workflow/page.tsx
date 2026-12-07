@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/auth/session";
 import { TaskActions } from "@/components/workflow/task-actions";
+import { PageHeader } from "@/components/console/ui";
 
 export const metadata: Metadata = {
   title: "流程管理",
@@ -45,10 +46,18 @@ async function WorkflowBoard() {
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">流程管理</h1>
-        <p className="mt-1 text-sm text-muted">这里只显示分派给你的待办与已处理的记录。</p>
-      </div>
+      <PageHeader
+        title="流程管理"
+        description="这里只显示分派给你的待办与已处理的记录。"
+        actions={
+          <Link
+            href="/console/workflow/all"
+            className="rounded-lg border border-line px-4 py-2 text-sm text-muted transition-colors hover:bg-surface hover:text-foreground"
+          >
+            全部申请
+          </Link>
+        }
+      />
 
       <section className="space-y-3">
         <h2 className="text-sm font-semibold">我的待办（{pendingTasks.length}）</h2>
