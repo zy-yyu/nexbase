@@ -16,6 +16,8 @@ export type AuditAction =
   | "SERVICE_TOGGLE"
   | "SERVICE_DELETE"
   | "FORM_SAVE"
+  | "DEPARTMENT_SAVE"
+  | "DEPARTMENT_DELETE"
   | "WORKFLOW_START"
   | "WORKFLOW_APPROVE"
   | "WORKFLOW_REJECT";
@@ -72,6 +74,8 @@ export const AUDIT_LABELS: Record<AuditAction, string> = {
   SERVICE_TOGGLE: "启停事项",
   SERVICE_DELETE: "删除事项",
   FORM_SAVE: "保存表单",
+  DEPARTMENT_SAVE: "保存部门",
+  DEPARTMENT_DELETE: "删除部门",
   WORKFLOW_START: "发起流程",
   WORKFLOW_APPROVE: "审批同意",
   WORKFLOW_REJECT: "审批驳回",

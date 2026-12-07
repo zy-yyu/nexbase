@@ -41,6 +41,13 @@ async function SystemOverview() {
       ready: true,
     },
     {
+      href: "/console/system/departments",
+      title: "部门管理",
+      desc: "维护组织架构，决定「本部门」数据范围能看到哪些成员的数据。",
+      stat: "支持多级部门",
+      ready: true,
+    },
+    {
       href: "/console/system/workflows",
       title: "流程设计",
       desc: "用节点与连线配置审批链，条件分支与处理人都在界面上定。",
