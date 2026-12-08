@@ -1,6 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { getObject, objectExists, putObject } from "./s3";
+
+/**
+ * 存储驱动：
+ * - local：写本地磁盘（默认，单机部署够用）
+ * - s3：S3 兼容对象存储（阿里云 OSS / MinIO / AWS），多实例部署必须用它
+ */
+function storageDriver(): "local" | "s3" {
+  return process.env.STORAGE_DRIVER?.trim() === "s3" ? "s3" : "local";
+}
+
+export function storageDriverName(): string {
+  return storageDriver();
+}
 
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
@@ -37,6 +51,14 @@ export type SavedUpload = { storageKey: string; size: number };
 
 export async function saveUpload(file: File): Promise<SavedUpload> {
   const now = new Date();
+  if (storageDriver() === "s3") {
+    const ext = path.extname(file.name).toLowerCase();
+    const key = `${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, "0")}/${randomUUID()}${ext}`;
+    const buffer = Buffer.from(await file.arrayBuffer());
+    await putObject(key, buffer, file.type || "application/octet-stream");
+    return { storageKey: key, size: buffer.byteLength };
+  }
+
   const year = String(now.getUTCFullYear());
   const month = String(now.getUTCMonth() + 1).padStart(2, "0");
   const dir = path.join(uploadRoot(), year, month);
@@ -53,11 +75,13 @@ export async function saveUpload(file: File): Promise<SavedUpload> {
 
 export async function readUpload(storageKey: string): Promise<Buffer> {
   if (!isSafeKey(storageKey)) throw new Error("非法存储路径");
+  if (storageDriver() === "s3") return getObject(storageKey);
   return readFile(path.join(uploadRoot(), storageKey));
 }
 
 export async function uploadExists(storageKey: string): Promise<boolean> {
   if (!isSafeKey(storageKey)) return false;
+  if (storageDriver() === "s3") return objectExists(storageKey);
   try {
     const info = await stat(path.join(uploadRoot(), storageKey));
     return info.isFile();
