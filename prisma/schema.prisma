@@ -294,8 +294,9 @@ model WorkflowInstance {
   tenant     Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   definition WorkflowDefinition @relation(fields: [definitionId], references: [id])
   initiator  User               @relation("Initiator", fields: [initiatorId], references: [id])
-  tasks      WorkflowTask[]
-  logs       WorkflowLog[]
+  tasks         WorkflowTask[]
+  logs          WorkflowLog[]
+  notifications Notification[]
 
   @@index([tenantId, status])
   @@index([initiatorId])
@@ -416,10 +417,15 @@ model Notification {
   readAt    DateTime?        @map("read_at")
   createdAt DateTime         @default(now()) @map("created_at")
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // 关联到具体流程实例：实例被删除时通知一并清理，避免留下点不开的死链
+  instanceId String? @map("instance_id")
+
+  tenant   Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user     User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  instance WorkflowInstance? @relation(fields: [instanceId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, userId, readAt])
+  @@index([instanceId])
   @@map("notifications")
 }
 
