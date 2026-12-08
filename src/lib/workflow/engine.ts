@@ -7,6 +7,7 @@ import {
   type WorkflowNode,
   type WorkflowSchema,
 } from "./schema";
+import { nodeApprovalMode, nodeAssignees } from "./assignees";
 import { createNotification, finishedText, rejectedText, taskText } from "@/lib/notification";
 import { dispatchNotificationEmails } from "@/lib/mail/dispatch";
 
@@ -38,25 +39,42 @@ function parseSchema(raw: unknown): WorkflowSchema {
   return parsed.data;
 }
 
-async function resolveAssignee(tx: Tx, tenantId: string, node: WorkflowNode): Promise<string> {
-  const assignee = node.assignee;
-  if (!assignee) throw new Error(`节点「${node.name}」没有配置处理人`);
+/**
+ * 解析节点全部处理人（去重、按配置顺序）。
+ * 角色配置会展开成该角色下的所有在职用户，供会签/或签使用。
+ */
+async function resolveAssignees(tx: Tx, tenantId: string, node: WorkflowNode): Promise<string[]> {
+  const specs = nodeAssignees(node);
+  if (specs.length === 0) throw new Error(`节点「${node.name}」没有配置处理人`);
 
-  if (assignee.type === "user") return assignee.value;
+  const ids: string[] = [];
 
-  const userRole = await tx.userRole.findFirst({
-    where: {
-      role: { tenantId, code: assignee.value },
-      user: { tenantId, status: "ACTIVE" },
-    },
-    include: { user: true },
-    orderBy: { createdAt: "asc" },
-  });
+  for (const spec of specs) {
+    if (spec.type === "user") {
+      const user = await tx.user.findFirst({
+        where: { id: spec.value, tenantId, status: "ACTIVE" },
+        select: { id: true },
+      });
+      if (!user) throw new Error(`节点「${node.name}」的指定处理人不存在或已停用`);
+      ids.push(user.id);
+      continue;
+    }
 
-  if (!userRole) {
-    throw new Error(`节点「${node.name}」找不到角色 ${assignee.value} 下的处理人`);
+    const userRoles = await tx.userRole.findMany({
+      where: { role: { tenantId, code: spec.value }, user: { tenantId, status: "ACTIVE" } },
+      select: { userId: true },
+      orderBy: { createdAt: "asc" },
+    });
+
+    if (userRoles.length === 0) {
+      throw new Error(`节点「${node.name}」找不到角色 ${spec.value} 下的处理人`);
+    }
+    for (const row of userRoles) ids.push(row.userId);
   }
-  return userRole.user.id;
+
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) throw new Error(`节点「${node.name}」没有可用的处理人`);
+  return unique;
 }
 
 /** 从当前节点往后推进一步：结束则归档，审批则建待办 */
@@ -117,17 +135,37 @@ async function advance(
     return;
   }
 
-  const assigneeId = await resolveAssignee(tx, tenantId, next);
+  const mode = nodeApprovalMode(next);
+  const resolved = await resolveAssignees(tx, tenantId, next);
+  // 单人审批只分派给第一个人，会签/或签分派给全部
+  const assigneeIds = mode === "single" ? resolved.slice(0, 1) : resolved;
 
-  await tx.workflowTask.create({
-    data: {
-      tenantId,
-      instanceId,
-      nodeId: next.id,
-      nodeName: next.name,
-      assigneeId,
-    },
-  });
+  for (const assigneeId of assigneeIds) {
+    await tx.workflowTask.create({
+      data: {
+        tenantId,
+        instanceId,
+        nodeId: next.id,
+        nodeName: next.name,
+        assigneeId,
+      },
+    });
+
+    // 自己分派给自己就不打扰了
+    if (assigneeId !== actorId) {
+      const text = taskText(definitionName, next.name);
+      const created = await createNotification(tx, {
+        tenantId,
+        userId: assigneeId,
+        type: "TASK_ASSIGNED",
+        title: text.title,
+        body: text.body,
+        link: `/console/workflow/${instanceId}`,
+        instanceId,
+      });
+      params.onNotification?.(created.id);
+    }
+  }
 
   await tx.workflowInstance.update({
     where: { id: instanceId },
@@ -141,24 +179,9 @@ async function advance(
       nodeName: next.name,
       action: "TASK_CREATED",
       actorId,
-      comment: `待办已分派`,
+      comment: assigneeIds.length > 1 ? `待办已分派给 ${assigneeIds.length} 人` : "待办已分派",
     },
   });
-
-  // 自己分派给自己就不打扰了
-  if (assigneeId !== actorId) {
-    const text = taskText(definitionName, next.name);
-    const created = await createNotification(tx, {
-      tenantId,
-      userId: assigneeId,
-      type: "TASK_ASSIGNED",
-      title: text.title,
-      body: text.body,
-      link: `/console/workflow/${instanceId}`,
-      instanceId,
-    });
-    params.onNotification?.(created.id);
-  }
 }
 
 export async function startInstance(input: StartInput): Promise<EngineResult<{ instanceId: string }>> {
@@ -269,7 +292,21 @@ export async function completeTask(input: CompleteInput): Promise<EngineResult<{
         },
       });
 
+      // 同一节点的其他待办（会签/或签会产生多条）
+      const nodeMode = (() => {
+        const parsed = workflowSchemaSchema.safeParse(task.instance.definition.schema);
+        if (!parsed.success) return "single" as const;
+        const node = parsed.data.nodes.find((item) => item.id === task.nodeId);
+        return node ? nodeApprovalMode(node) : ("single" as const);
+      })();
+
       if (input.action === "reject") {
+        // 驳回即整体终止：把同节点其他人手上的待办一并关闭，避免继续处理
+        await tx.workflowTask.updateMany({
+          where: { instanceId: task.instanceId, nodeId: task.nodeId, status: "PENDING" },
+          data: { status: "CANCELED", completedAt: new Date(), comment: "同节点已被驳回" },
+        });
+
         await tx.workflowInstance.update({
           where: { id: task.instanceId },
           data: { status: "REJECTED", endedAt: new Date() },
@@ -287,6 +324,35 @@ export async function completeTask(input: CompleteInput): Promise<EngineResult<{
         });
         emailIds.push(created.id);
         return;
+      }
+
+      if (nodeMode === "any") {
+        // 或签：一人通过即代表节点通过，其余待办作废
+        await tx.workflowTask.updateMany({
+          where: { instanceId: task.instanceId, nodeId: task.nodeId, status: "PENDING" },
+          data: { status: "CANCELED", completedAt: new Date(), comment: "或签已由他人处理" },
+        });
+      }
+
+      if (nodeMode === "all") {
+        // 会签：还有人没处理就停在当前节点
+        const stillPending = await tx.workflowTask.count({
+          where: { instanceId: task.instanceId, nodeId: task.nodeId, status: "PENDING" },
+        });
+
+        if (stillPending > 0) {
+          await tx.workflowLog.create({
+            data: {
+              instanceId: task.instanceId,
+              nodeId: task.nodeId,
+              nodeName: task.nodeName,
+              action: "APPROVE",
+              actorId: input.actorId,
+              comment: `会签已通过，等待其余 ${stillPending} 人`,
+            },
+          });
+          return;
+        }
       }
 
       await advance(tx, {
@@ -376,6 +442,81 @@ export async function cancelInstance(input: CancelInput): Promise<EngineResult<{
       }
 
       return { ok: true, data: { instanceId: instance.id } };
+    });
+
+    if (result.ok) void dispatchNotificationEmails(emailIds);
+    return result;
+  } catch (error) {
+    return { ok: false, error: (error as Error).message };
+  }
+}
+
+export type TransferInput = {
+  tenantId: string;
+  taskId: string;
+  actorId: string;
+  toUserId: string;
+  comment?: string;
+};
+
+/**
+ * 转办：把待办改派给同租户的另一个人。
+ * 只有当前处理人能转办自己的待办；已处理的不能转。
+ */
+export async function transferTask(input: TransferInput): Promise<EngineResult<{ taskId: string }>> {
+  const emailIds: string[] = [];
+
+  try {
+    const result = await prisma.$transaction(async (tx): Promise<EngineResult<{ taskId: string }>> => {
+      const task = await tx.workflowTask.findFirst({
+        where: { id: input.taskId, tenantId: input.tenantId },
+        include: { instance: { select: { definition: { select: { name: true } } } } },
+      });
+
+      if (!task) return { ok: false, error: "待办不存在" };
+      if (task.assigneeId !== input.actorId) return { ok: false, error: "只有当前处理人可以转办" };
+      if (task.status !== "PENDING") return { ok: false, error: "该待办已处理，无法转办" };
+
+      const target = await tx.user.findFirst({
+        where: { id: input.toUserId, tenantId: input.tenantId, status: "ACTIVE" },
+        select: { id: true, name: true },
+      });
+      if (!target) return { ok: false, error: "目标用户不存在或已停用" };
+      if (target.id === input.actorId) return { ok: false, error: "不能转办给自己" };
+
+      const from = await tx.user.findFirst({
+        where: { id: input.actorId },
+        select: { name: true },
+      });
+
+      await tx.workflowTask.update({
+        where: { id: task.id },
+        data: { assigneeId: target.id },
+      });
+
+      await tx.workflowLog.create({
+        data: {
+          instanceId: task.instanceId,
+          nodeId: task.nodeId,
+          nodeName: task.nodeName,
+          action: "TRANSFER",
+          actorId: input.actorId,
+          comment: input.comment ?? `转办给 ${target.name}`,
+        },
+      });
+
+      const created = await createNotification(tx, {
+        tenantId: input.tenantId,
+        userId: target.id,
+        type: "TASK_ASSIGNED",
+        title: `转办待办：${task.nodeName}`,
+        body: `${from?.name ?? "同事"}把「${task.instance.definition.name}」的待办转给了你`,
+        link: `/console/workflow/${task.instanceId}`,
+        instanceId: task.instanceId,
+      });
+      emailIds.push(created.id);
+
+      return { ok: true, data: { taskId: task.id } };
     });
 
     if (result.ok) void dispatchNotificationEmails(emailIds);

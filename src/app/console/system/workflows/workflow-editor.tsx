@@ -40,9 +40,9 @@ function defaultDraft(): EditorDraft {
     description: "",
     status: "DRAFT",
     nodes: [
-      { id: "start", type: "start", name: "发起", assigneeType: "role", assigneeValue: "" },
-      { id: "n1", type: "approval", name: "审批", assigneeType: "role", assigneeValue: "" },
-      { id: "end1", type: "end", name: "结束", assigneeType: "role", assigneeValue: "" },
+      { id: "start", type: "start", name: "发起", mode: "single", assignees: [] },
+      { id: "n1", type: "approval", name: "审批", mode: "single", assignees: [{ type: "role", value: "" }] },
+      { id: "end1", type: "end", name: "结束", mode: "single", assignees: [] },
     ],
     edges: [
       { key: "e0", from: "start", to: "n1", useCondition: false, field: "", op: "eq", value: "" },
@@ -89,7 +89,7 @@ export function WorkflowEditor({
     const id = nextNodeId(draft.nodes, "approval");
     setDraft((prev) => ({
       ...prev,
-      nodes: [...prev.nodes, { id, type: "approval", name: "审批", assigneeType: "role", assigneeValue: "" }],
+      nodes: [...prev.nodes, { id, type: "approval", name: "审批", mode: "single", assignees: [{ type: "role", value: "" }] }],
     }));
   }
 
@@ -97,7 +97,40 @@ export function WorkflowEditor({
     const id = nextNodeId(draft.nodes, "end");
     setDraft((prev) => ({
       ...prev,
-      nodes: [...prev.nodes, { id, type: "end", name: "结束", assigneeType: "role", assigneeValue: "" }],
+      nodes: [...prev.nodes, { id, type: "end", name: "结束", mode: "single", assignees: [] }],
+    }));
+  }
+
+  function updateAssignee(nodeId: string, index: number, patch: Partial<{ type: "role" | "user"; value: string }>) {
+    setDraft((prev) => ({
+      ...prev,
+      nodes: prev.nodes.map((node) =>
+        node.id === nodeId
+          ? { ...node, assignees: node.assignees.map((item, i) => (i === index ? { ...item, ...patch } : item)) }
+          : node,
+      ),
+    }));
+  }
+
+  function addAssignee(nodeId: string) {
+    setDraft((prev) => ({
+      ...prev,
+      nodes: prev.nodes.map((node) =>
+        node.id === nodeId
+          ? { ...node, assignees: [...node.assignees, { type: "role" as const, value: "" }] }
+          : node,
+      ),
+    }));
+  }
+
+  function removeAssignee(nodeId: string, index: number) {
+    setDraft((prev) => ({
+      ...prev,
+      nodes: prev.nodes.map((node) =>
+        node.id === nodeId
+          ? { ...node, assignees: node.assignees.filter((_, i) => i !== index) }
+          : node,
+      ),
     }));
   }
 
@@ -246,40 +279,69 @@ export function WorkflowEditor({
                 />
               </div>
               {node.type === "approval" ? (
-                <>
-                  <div className="md:col-span-2">
-                    <select
-                      className={inputClass + " w-full"}
-                      value={node.assigneeType}
-                      onChange={(e) => setNode(node.id, { assigneeType: e.target.value as "role" | "user", assigneeValue: "" })}
-                    >
-                      <option value="role">按角色</option>
-                      <option value="user">按账号</option>
-                    </select>
-                  </div>
-                  <div className="md:col-span-3">
-                    {node.assigneeType === "role" ? (
+                <div className="md:col-span-5 space-y-2">
+                  <select
+                    className={inputClass + " w-full"}
+                    value={node.mode}
+                    onChange={(e) => setNode(node.id, { mode: e.target.value as NodeDraft["mode"] })}
+                    aria-label="审批模式"
+                  >
+                    <option value="single">单人审批</option>
+                    <option value="all">会签（全部通过）</option>
+                    <option value="any">或签（一人通过）</option>
+                  </select>
+
+                  {node.assignees.map((assignee, index) => (
+                    <div key={index} className="flex gap-2">
                       <select
-                        id={`assignee-${node.id}`}
-                        className={inputClass + " w-full"}
-                        value={node.assigneeValue}
-                        onChange={(e) => setNode(node.id, { assigneeValue: e.target.value })}
+                        className={inputClass + " w-24"}
+                        value={assignee.type}
+                        onChange={(e) => updateAssignee(node.id, index, { type: e.target.value as "role" | "user", value: "" })}
+                        aria-label="处理人类型"
                       >
-                        <option value="">选择角色</option>
-                        {roles.map((role) => (
-                          <option key={role.code} value={role.code}>{role.name}</option>
-                        ))}
+                        <option value="role">角色</option>
+                        <option value="user">账号</option>
                       </select>
-                    ) : (
-                      <input
-                        className={inputClass + " w-full"}
-                        value={node.assigneeValue}
-                        onChange={(e) => setNode(node.id, { assigneeValue: e.target.value })}
-                        placeholder="账号邮箱"
-                      />
-                    )}
-                  </div>
-                </>
+                      {assignee.type === "role" ? (
+                        <select
+                          id={`assignee-${node.id}-${index}`}
+                          className={inputClass + " flex-1"}
+                          value={assignee.value}
+                          onChange={(e) => updateAssignee(node.id, index, { value: e.target.value })}
+                        >
+                          <option value="">选择角色</option>
+                          {roles.map((role) => (
+                            <option key={role.code} value={role.code}>{role.name}</option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          className={inputClass + " flex-1"}
+                          value={assignee.value}
+                          onChange={(e) => updateAssignee(node.id, index, { value: e.target.value })}
+                          placeholder="账号邮箱"
+                        />
+                      )}
+                      {node.assignees.length > 1 ? (
+                        <button
+                          type="button"
+                          onClick={() => removeAssignee(node.id, index)}
+                          className="shrink-0 px-2 text-xs text-muted hover:text-red-600"
+                        >
+                          移除
+                        </button>
+                      ) : null}
+                    </div>
+                  ))}
+
+                  <button
+                    type="button"
+                    onClick={() => addAssignee(node.id)}
+                    className="text-xs text-brand hover:underline"
+                  >
+                    + 添加处理人
+                  </button>
+                </div>
               ) : (
                 <div className="md:col-span-5" />
               )}

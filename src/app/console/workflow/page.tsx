@@ -44,6 +44,25 @@ async function WorkflowBoard() {
     }),
   ]);
 
+  // 会签进度：同一实例同一节点下，已通过数与总数
+  const progressPairs = pendingTasks.map((task) => ({ instanceId: task.instanceId, nodeId: task.nodeId }));
+  const grouped = progressPairs.length
+    ? await prisma.workflowTask.groupBy({
+        by: ["instanceId", "nodeId", "status"],
+        where: { tenantId: session.tenant.id, OR: progressPairs },
+        _count: { _all: true },
+      })
+    : [];
+
+  const progressOf = (instanceId: string, nodeId: string) => {
+    const rows = grouped.filter((row) => row.instanceId === instanceId && row.nodeId === nodeId);
+    const total = rows.reduce((sum, row) => sum + row._count._all, 0);
+    const approved = rows
+      .filter((row) => row.status === "APPROVED")
+      .reduce((sum, row) => sum + row._count._all, 0);
+    return { approved, total };
+  };
+
   return (
     <div className="space-y-8">
       <PageHeader
@@ -78,7 +97,7 @@ async function WorkflowBoard() {
                   </div>
                   <StatusBadge status={task.instance.status} />
                 </div>
-                <TaskActions taskId={task.id} />
+                <TaskActions taskId={task.id} progress={progressOf(task.instanceId, task.nodeId)} />
                 <Link
                   href={`/console/workflow/${task.instanceId}`}
                   className="mt-3 inline-block text-xs text-brand"
