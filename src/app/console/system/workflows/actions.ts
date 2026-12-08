@@ -100,6 +100,94 @@ export async function saveWorkflowAction(input: SaveWorkflowInput, id?: string):
   return { ok: true };
 }
 
+export type WorkflowImportResult = {
+  ok: boolean;
+  error?: string;
+  code?: string;
+  name?: string;
+  renamed?: boolean;
+};
+
+/**
+ * 导入流程定义 JSON（由导出功能产生）。
+ * 一律以草稿创建，编码冲突时自动加后缀，避免覆盖现有流程。
+ */
+export async function importWorkflowAction(text: string): Promise<WorkflowImportResult> {
+  const check = await guard();
+  if (!check.session) return { ok: false, error: check.error };
+
+  let payload: unknown;
+  try {
+    payload = JSON.parse(text);
+  } catch {
+    return { ok: false, error: "不是合法的 JSON" };
+  }
+
+  const data = payload as {
+    code?: unknown;
+    name?: unknown;
+    description?: unknown;
+    schema?: unknown;
+  };
+
+  if (typeof data.code !== "string" || typeof data.name !== "string") {
+    return { ok: false, error: "缺少 code 或 name 字段" };
+  }
+
+  const baseCode = data.code.trim().toLowerCase();
+  if (!CODE_RE.test(baseCode)) {
+    return { ok: false, error: `编码 ${baseCode} 不符合规则（小写字母开头，3-32 位）` };
+  }
+
+  const parsed = workflowSchemaSchema.safeParse(data.schema);
+  if (!parsed.success) {
+    return { ok: false, error: `流程定义不合法：${parsed.error.issues[0]?.message ?? "格式错误"}` };
+  }
+
+  const tenantId = check.session.tenant.id;
+  const existing = await prisma.workflowDefinition.findMany({
+    where: { tenantId },
+    select: { code: true },
+  });
+  const taken = new Set(existing.map((row) => row.code));
+
+  let code = baseCode;
+  let renamed = false;
+  let suffix = 1;
+  while (taken.has(code)) {
+    code = `${baseCode}-copy${suffix === 1 ? "" : suffix}`;
+    renamed = true;
+    suffix += 1;
+    if (suffix > 50) return { ok: false, error: "同名流程太多，请先整理" };
+  }
+
+  const name = data.name.trim().slice(0, 60) || code;
+
+  await prisma.workflowDefinition.create({
+    data: {
+      tenantId,
+      code,
+      name,
+      description: typeof data.description === "string" ? data.description.slice(0, 200) : null,
+      status: "DRAFT",
+      version: 1,
+      schema: parsed.data,
+    },
+  });
+
+  await recordAudit({
+    tenantId,
+    userId: check.session.user.id,
+    action: "WORKFLOW_SAVE",
+    resource: "workflow_definition",
+    resourceId: code,
+    detail: { name, importedFrom: baseCode, renamed },
+  });
+
+  revalidatePath("/console/system/workflows");
+  return { ok: true, code, name, renamed };
+}
+
 /** 发布或退回草稿；未发布的流程不能被事项引用 */
 export async function setWorkflowStatusAction(id: string, status: "DRAFT" | "PUBLISHED"): Promise<WorkflowResult> {
   const check = await guard();

@@ -66,12 +66,20 @@ async function UserList({ filters }: { filters: Filters }) {
         title="用户管理"
         description={`共 ${total} 个账号`}
         actions={
-          <Link
-            href="/console/system/users/new"
-            className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-strong"
-          >
-            新建账号
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/console/system/users/import"
+              className="rounded-lg border border-line px-4 py-2 text-sm text-muted transition-colors hover:bg-surface hover:text-foreground"
+            >
+              批量导入
+            </Link>
+            <Link
+              href="/console/system/users/new"
+              className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-strong"
+            >
+              新建账号
+            </Link>
+          </div>
         }
       />
 

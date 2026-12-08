@@ -19,6 +19,7 @@ export type AuditAction =
   | "DEPARTMENT_SAVE"
   | "DEPARTMENT_DELETE"
   | "WORKFLOW_START"
+  | "WORKFLOW_SAVE"
   | "WORKFLOW_CANCEL"
   | "WORKFLOW_TRANSFER"
   | "WORKFLOW_APPROVE"
@@ -79,6 +80,7 @@ export const AUDIT_LABELS: Record<AuditAction, string> = {
   DEPARTMENT_SAVE: "保存部门",
   DEPARTMENT_DELETE: "删除部门",
   WORKFLOW_START: "发起流程",
+  WORKFLOW_SAVE: "保存流程定义",
   WORKFLOW_CANCEL: "撤回申请",
   WORKFLOW_TRANSFER: "转办待办",
   WORKFLOW_APPROVE: "审批同意",

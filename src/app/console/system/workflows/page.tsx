@@ -25,12 +25,20 @@ async function WorkflowList() {
         title="流程设计"
         description="用节点与连线描述审批流程。发布后即可被事项引用。"
         actions={
-          <Link
-            href="/console/system/workflows/new"
-            className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-strong"
-          >
-            新建流程
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/console/system/workflows/import"
+              className="rounded-lg border border-line px-4 py-2 text-sm text-muted transition-colors hover:bg-surface hover:text-foreground"
+            >
+              导入流程
+            </Link>
+            <Link
+              href="/console/system/workflows/new"
+              className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-strong"
+            >
+              新建流程
+            </Link>
+          </div>
         }
       />
 
@@ -78,6 +86,12 @@ async function WorkflowList() {
                         <Link href={`/console/system/workflows/${flow.id}`} className="text-xs text-brand hover:underline">
                           编辑
                         </Link>
+                        <a
+                          href={`/api/workflows/${flow.id}/export`}
+                          className="text-xs text-muted hover:text-foreground"
+                        >
+                          导出
+                        </a>
                       </div>
                     </td>
                   </tr>
