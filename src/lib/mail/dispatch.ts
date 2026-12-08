@@ -18,15 +18,22 @@ export async function dispatchNotificationEmails(notificationIds: string[]): Pro
     include: { user: { select: { email: true, name: true } } },
   });
 
+  // 演示/测试环境常有一个"总收件箱"：把所有外发邮件转投到固定地址，
+  // 既能验证链路，又避免向不存在的演示邮箱发送造成退信
+  const redirectTo = process.env.MAIL_REDIRECT_TO?.trim();
+
   for (const notification of notifications) {
-    const to = notification.user.email;
-    if (!to) continue;
+    const originalTo = notification.user.email;
+    if (!originalTo) continue;
+
+    const to = redirectTo || originalTo;
+    const subject = redirectTo ? `[→ ${originalTo}] ${notification.title}` : notification.title;
 
     try {
       await sendMail({
         from: "",
         to,
-        subject: notification.title,
+        subject,
         text: [notification.body ?? "", notification.link ?? ""].filter(Boolean).join("\n\n"),
       });
     } catch (error) {
