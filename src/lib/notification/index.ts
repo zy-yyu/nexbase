@@ -9,6 +9,8 @@ export type NotificationInput = {
   title: string;
   body?: string;
   link?: string;
+  /** 关联的流程实例：实例删除时通知会级联清理 */
+  instanceId?: string;
 };
 
 /** 在业务事务里写通知，保证"任务建好"和"通知发出"同生共死 */
@@ -21,6 +23,7 @@ export async function createNotification(tx: Tx, input: NotificationInput): Prom
       title: input.title,
       body: input.body ?? null,
       link: input.link ?? null,
+      instanceId: input.instanceId ?? null,
     },
   });
 }

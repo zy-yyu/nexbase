@@ -107,6 +107,7 @@ async function advance(
         title: text.title,
         body: text.body,
         link: `/console/workflow/${instanceId}`,
+        instanceId,
       });
     }
     return;
@@ -150,6 +151,7 @@ async function advance(
       title: text.title,
       body: text.body,
       link: `/console/workflow/${instanceId}`,
+      instanceId,
     });
   }
 }
@@ -270,6 +272,7 @@ export async function completeTask(input: CompleteInput): Promise<EngineResult<{
           title: text.title,
           body: text.body,
           link: `/console/workflow/${task.instanceId}`,
+          instanceId: task.instanceId,
         });
         return;
       }
@@ -351,6 +354,7 @@ export async function cancelInstance(input: CancelInput): Promise<EngineResult<{
           title: `申请已撤回：${instance.definition.name}`,
           body: "发起人撤回了该申请，无需继续处理。",
           link: `/console/workflow/${instance.id}`,
+          instanceId: instance.id,
         });
       }
 
