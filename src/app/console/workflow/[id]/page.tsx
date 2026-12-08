@@ -5,6 +5,8 @@ import { Suspense } from "react";
 import { prisma } from "@/lib/db";
 import { requireSession } from "@/lib/auth/session";
 import { formSchemaSchema, type FormField } from "@/lib/form/schema";
+import { workflowSchemaSchema, type WorkflowNode } from "@/lib/workflow/schema";
+import { nodeApprovalMode, type ApprovalMode } from "@/lib/workflow/assignees";
 import { TaskActions } from "@/components/workflow/task-actions";
 
 export const metadata: Metadata = {
@@ -50,7 +52,7 @@ async function InstanceDetail({ id }: { id: string }) {
       definition: true,
       initiator: true,
       logs: { orderBy: { createdAt: "asc" }, include: { actor: true } },
-      tasks: { orderBy: { createdAt: "asc" } },
+      tasks: { orderBy: { createdAt: "asc" }, include: { assignee: { select: { name: true } } } },
     },
   });
 
@@ -89,6 +91,25 @@ async function InstanceDetail({ id }: { id: string }) {
   const myPendingTask = canApprove
     ? instance.tasks.find((task) => task.assigneeId === session.user.id && task.status === "PENDING")
     : undefined;
+
+  // 审批节点视图：会签/或签需要看到"谁通过了、谁还没处理"
+  let definitionNodes: WorkflowNode[] = [];
+  const parsedDefinition = workflowSchemaSchema.safeParse(instance.definition.schema);
+  if (parsedDefinition.success) definitionNodes = parsedDefinition.data.nodes;
+
+  const nodeViews = definitionNodes
+    .filter((node) => node.type === "approval")
+    .map((node) => {
+      const nodeTasks = instance.tasks.filter((task) => task.nodeId === node.id);
+      return {
+        node,
+        mode: nodeApprovalMode(node) as ApprovalMode,
+        tasks: nodeTasks,
+        approved: nodeTasks.filter((task) => task.status === "APPROVED").length,
+        rejected: nodeTasks.filter((task) => task.status === "REJECTED").length,
+      };
+    })
+    .filter((view) => view.tasks.length > 0);
 
   const formData = (instance.formData as Record<string, unknown> | null) ?? {};
   let schemaFields: FormField[] = [];
@@ -171,6 +192,54 @@ async function InstanceDetail({ id }: { id: string }) {
                 </div>
               ))}
             </dl>
+          </div>
+        ) : null}
+
+        {nodeViews.length > 0 ? (
+          <div className="border-b border-line px-6 py-5">
+            <h2 className="text-sm font-semibold">审批节点</h2>
+            <ul className="mt-3 space-y-3">
+              {nodeViews.map((view) => (
+                <li key={view.node.id} className="rounded-lg border border-line px-3 py-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-medium">{view.node.name}</span>
+                    <span className="rounded-full bg-surface px-2 py-0.5 text-[11px] text-muted">
+                      {view.mode === "all" ? "会签" : view.mode === "any" ? "或签" : "单人"}
+                    </span>
+                    {view.tasks.length > 1 ? (
+                      <span className="text-[11px] text-muted">
+                        {view.approved}/{view.tasks.length} 已通过
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                    {view.tasks.map((task) => {
+                      const tone =
+                        task.status === "APPROVED"
+                          ? "text-emerald-600"
+                          : task.status === "REJECTED"
+                            ? "text-red-600"
+                            : task.status === "CANCELED"
+                              ? "text-muted line-through"
+                              : "text-brand";
+                      const label =
+                        task.status === "APPROVED"
+                          ? "已通过"
+                          : task.status === "REJECTED"
+                            ? "已驳回"
+                            : task.status === "CANCELED"
+                              ? "已作废"
+                              : "待处理";
+                      return (
+                        <span key={task.id} className={tone}>
+                          {task.assignee.name} · {label}
+                        </span>
+                      );
+                    })}
+                  </div>
+                </li>
+              ))}
+            </ul>
           </div>
         ) : null}
 

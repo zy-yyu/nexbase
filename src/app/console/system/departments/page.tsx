@@ -29,12 +29,20 @@ async function DepartmentList() {
         title="部门管理"
         description="部门决定数据范围：角色设为「本部门」时，只能看到本部门成员发起的数据。"
         actions={
-          <Link
-            href="/console/system/departments/new"
-            className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-strong"
-          >
-            新建部门
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/console/system/departments/import"
+              className="rounded-lg border border-line px-4 py-2 text-sm text-muted transition-colors hover:bg-surface hover:text-foreground"
+            >
+              批量导入
+            </Link>
+            <Link
+              href="/console/system/departments/new"
+              className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-strong"
+            >
+              新建部门
+            </Link>
+          </div>
         }
       />
 
