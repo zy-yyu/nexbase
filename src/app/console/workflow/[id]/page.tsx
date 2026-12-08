@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { prisma } from "@/lib/db";
 import { requireSession } from "@/lib/auth/session";
@@ -54,7 +54,32 @@ async function InstanceDetail({ id }: { id: string }) {
     },
   });
 
-  if (!instance) notFound();
+  // 实例可能因为数据清理或撤回后归档而不存在，给一个明确的提示比 404 更有用
+  if (!instance) {
+    return (
+      <div className="mx-auto max-w-lg space-y-4 py-20 text-center">
+        <p className="text-xs font-medium tracking-wide text-muted">申请不存在</p>
+        <h1 className="text-xl font-semibold tracking-tight">这条申请已被移除</h1>
+        <p className="text-sm leading-6 text-muted">
+          可能是数据已重置，或该申请的记录已被清理。你可以回到「我的申请」查看仍然有效的记录。
+        </p>
+        <div className="flex justify-center gap-3 pt-2">
+          <Link
+            href="/console/hall/mine"
+            className="rounded-lg bg-brand px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-brand-strong"
+          >
+            我的申请
+          </Link>
+          <Link
+            href="/console/workflow"
+            className="rounded-lg border border-line px-5 py-2.5 text-sm text-muted transition-colors hover:bg-surface hover:text-foreground"
+          >
+            流程管理
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   // 审批人看全部，发起人只看自己发起的，其他人退回工作台
   const canApprove = session.permissions.includes("workflow");
