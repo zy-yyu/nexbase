@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/auth/session";
+import { scopedUserIds } from "@/lib/auth/scope";
 import { EmptyState, ListSkeleton, PageHeader, Pagination, TableShell, Th, inputClass } from "@/components/console/ui";
 import { UserRowActions } from "./user-row-actions";
 
@@ -15,10 +16,16 @@ const PAGE_SIZE = 20;
 
 type Filters = { q?: string; status?: string; page?: string };
 
-function buildWhere(tenantId: string, filters: Filters): Prisma.UserWhereInput {
+function buildWhere(
+  tenantId: string,
+  filters: Filters,
+  allowedUserIds: string[] | null,
+): Prisma.UserWhereInput {
   const { q, status } = filters;
   return {
     tenantId,
+    // 数据范围受限的管理员只能看到范围内的成员
+    ...(allowedUserIds ? { id: { in: allowedUserIds } } : {}),
     ...(q
       ? {
           OR: [
@@ -34,7 +41,8 @@ function buildWhere(tenantId: string, filters: Filters): Prisma.UserWhereInput {
 async function UserList({ filters }: { filters: Filters }) {
   const session = await requirePermission("system");
   const tenantId = session.tenant.id;
-  const where = buildWhere(tenantId, filters);
+  const allowedUserIds = await scopedUserIds(session);
+  const where = buildWhere(tenantId, filters, allowedUserIds);
 
   const page = Math.max(1, Number(filters.page ?? "1") || 1);
 

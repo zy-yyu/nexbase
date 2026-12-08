@@ -85,6 +85,38 @@ export async function instanceScopeWhere(session: SessionUser): Promise<Prisma.W
   };
 }
 
+/**
+ * 当前会话可见的用户 id 集合，用于按"数据归属人"过滤的通用场景
+ * （附件上传者、审计操作人、用户列表等）。
+ *
+ * 返回 null 表示不限制（全部范围）。
+ * 没有部门信息时退化为"仅本人"，与流程实例的规则保持一致。
+ */
+export async function scopedUserIds(session: SessionUser): Promise<string[] | null> {
+  const level = resolveScopeLevel(session.roles);
+  if (level === "ALL") return null;
+
+  if (level === "SELF" || !session.user.departmentId) return [session.user.id];
+
+  const departmentIds =
+    level === "DEPARTMENT"
+      ? [session.user.departmentId]
+      : await getDepartmentSubtreeIds(session.tenant.id, session.user.departmentId);
+
+  const users = await prisma.user.findMany({
+    where: { tenantId: session.tenant.id, departmentId: { in: departmentIds } },
+    select: { id: true },
+  });
+
+  return users.map((user) => user.id);
+}
+
+/** 判断某个用户是否落在当前会话的数据范围内 */
+export async function canSeeUser(session: SessionUser, targetUserId: string): Promise<boolean> {
+  const ids = await scopedUserIds(session);
+  return ids === null || ids.includes(targetUserId);
+}
+
 /** 给界面用的一句话描述当前生效范围 */
 export function describeScope(session: SessionUser): string {
   const level = resolveScopeLevel(session.roles);
