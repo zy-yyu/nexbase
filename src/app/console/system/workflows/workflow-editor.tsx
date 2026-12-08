@@ -341,6 +341,23 @@ export function WorkflowEditor({
                   >
                     + 添加处理人
                   </button>
+
+                  {(() => {
+                    const filled = node.assignees.filter((item) => item.value.trim());
+                    const duplicated =
+                      new Set(filled.map((item) => item.type + ":" + item.value)).size !== filled.length;
+
+                    if (duplicated) {
+                      return <p className="text-xs text-amber-600">有重复的处理人，请去掉多余的</p>;
+                    }
+                    if (node.mode === "all" && filled.length < 2) {
+                      return <p className="text-xs text-amber-600">会签需要至少两个处理人</p>;
+                    }
+                    if (node.mode === "any" && filled.length < 2) {
+                      return <p className="text-xs text-muted">或签只有一个人时等同于单人审批</p>;
+                    }
+                    return null;
+                  })()}
                 </div>
               ) : (
                 <div className="md:col-span-5" />

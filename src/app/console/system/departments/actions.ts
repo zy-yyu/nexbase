@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth/session";
 import { departmentInputSchema } from "@/lib/department/schema";
+import { orderByHierarchy, parseDepartmentImport } from "@/lib/department/import";
 import { recordAudit } from "@/lib/audit";
 
 export type DepartmentResult = { ok: true } | { ok: false; error: string };
@@ -143,4 +144,80 @@ export async function deleteDepartmentAction(id: string): Promise<DepartmentResu
 
   revalidatePath("/console/system/departments");
   return { ok: true };
+}
+
+export type ImportSummary = {
+  ok: boolean;
+  error?: string;
+  created: { code: string; name: string }[];
+  skipped: { code: string; reason: string }[];
+  failed: { line: number; code: string; message: string }[];
+};
+
+/**
+ * 批量导入部门。
+ * 能建的都建，建不了的逐条说明原因——一次导入几十个部门，
+ * 因为一行写错就整体失败反而更难用。
+ */
+export async function importDepartmentsAction(text: string): Promise<ImportSummary> {
+  const check = await guard();
+  const empty = { created: [], skipped: [], failed: [] };
+  if (!check.session) return { ok: false, error: check.error, ...empty };
+
+  const tenantId = check.session.tenant.id;
+  const parsed = parseDepartmentImport(text);
+  if (parsed.rows.length === 0 && parsed.issues.length === 0) {
+    return { ok: false, error: "没有解析到任何部门", ...empty };
+  }
+
+  const existing = await prisma.department.findMany({
+    where: { tenantId },
+    select: { code: true },
+  });
+  const existingCodes = new Set(existing.map((row) => row.code));
+
+  const skipped = parsed.rows
+    .filter((row) => existingCodes.has(row.code))
+    .map((row) => ({ code: row.code, reason: "该编码已存在" }));
+
+  const newRows = parsed.rows.filter((row) => !existingCodes.has(row.code));
+  const { ordered, issues: orderIssues } = orderByHierarchy(newRows, existingCodes);
+  const failed: ImportSummary["failed"] = [...parsed.issues, ...orderIssues];
+
+  const created: { code: string; name: string }[] = [];
+
+  for (const row of ordered) {
+    try {
+      const parent = row.parentCode
+        ? await prisma.department.findFirst({
+            where: { tenantId, code: row.parentCode },
+            select: { id: true },
+          })
+        : null;
+
+      if (row.parentCode && !parent) {
+        failed.push({ line: row.line, code: row.code, message: `上级编码 ${row.parentCode} 不存在` });
+        continue;
+      }
+
+      await prisma.department.create({
+        data: { tenantId, name: row.name, code: row.code, parentId: parent?.id ?? null, sort: row.sort },
+      });
+      created.push({ code: row.code, name: row.name });
+    } catch (error) {
+      failed.push({ line: row.line, code: row.code, message: (error as Error).message.slice(0, 80) });
+    }
+  }
+
+  await recordAudit({
+    tenantId,
+    userId: check.session.user.id,
+    action: "DEPARTMENT_SAVE",
+    resource: "department",
+    resourceId: "batch-import",
+    detail: { created: created.length, skipped: skipped.length, failed: failed.length },
+  });
+
+  revalidatePath("/console/system/departments");
+  return { ok: true, created, skipped, failed };
 }
