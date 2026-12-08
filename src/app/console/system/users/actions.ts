@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth/session";
 import { userInputSchema, validatePassword } from "@/lib/user/schema";
+import { generatePassword, parseUserImport } from "@/lib/user/import";
+import { checkPasswordStrength } from "@/lib/auth/password";
 import { recordAudit } from "@/lib/audit";
 
 export type UserResult = { ok: true } | { ok: false; error: string };
@@ -122,6 +124,117 @@ export async function saveUserAction(input: unknown, id?: string): Promise<UserR
 
   revalidatePath("/console/system/users");
   return { ok: true };
+}
+
+export type UserImportSummary = {
+  ok: boolean;
+  error?: string;
+  created: { email: string; name: string; password?: string }[];
+  skipped: { email: string; reason: string }[];
+  failed: { line: number; email: string; message: string }[];
+};
+
+/**
+ * 批量导入用户。
+ * 初始密码：行内提供则用它（会校验强度），否则生成随机密码并在结果里明文返回一次。
+ */
+export async function importUsersAction(text: string): Promise<UserImportSummary> {
+  const guard = await assertSystemAdmin();
+  const empty = { created: [], skipped: [], failed: [] };
+  if (!guard.session) return { ok: false, error: guard.error, ...empty };
+
+  const tenantId = guard.session.tenant.id;
+  const parsed = parseUserImport(text);
+  if (parsed.rows.length === 0 && parsed.issues.length === 0) {
+    return { ok: false, error: "没有解析到任何用户", ...empty };
+  }
+
+  const [roles, departments, existingUsers] = await Promise.all([
+    prisma.role.findMany({ where: { tenantId }, select: { id: true, code: true } }),
+    prisma.department.findMany({ where: { tenantId }, select: { id: true, code: true } }),
+    prisma.user.findMany({ where: { tenantId }, select: { email: true } }),
+  ]);
+
+  const roleByCode = new Map(roles.map((role) => [role.code, role.id]));
+  const deptByCode = new Map(departments.map((dept) => [dept.code, dept.id]));
+  const existingEmails = new Set(existingUsers.map((user) => user.email));
+
+  const skipped = parsed.rows
+    .filter((row) => existingEmails.has(row.email))
+    .map((row) => ({ email: row.email, reason: "该邮箱已存在" }));
+
+  const failed: UserImportSummary["failed"] = [...parsed.issues];
+  const created: UserImportSummary["created"] = [];
+
+  for (const row of parsed.rows) {
+    if (existingEmails.has(row.email)) continue;
+
+    const missingRoles = row.roleCodes.filter((code) => !roleByCode.has(code));
+    if (missingRoles.length > 0) {
+      failed.push({ line: row.line, email: row.email, message: `角色不存在：${missingRoles.join("、")}` });
+      continue;
+    }
+
+    if (row.departmentCode && !deptByCode.has(row.departmentCode)) {
+      failed.push({ line: row.line, email: row.email, message: `部门编码 ${row.departmentCode} 不存在` });
+      continue;
+    }
+
+    let password = row.password;
+    let generated = false;
+    if (password) {
+      const strength = checkPasswordStrength(password, row.email);
+      if (strength) {
+        failed.push({ line: row.line, email: row.email, message: strength });
+        continue;
+      }
+    } else {
+      password = generatePassword();
+      generated = true;
+    }
+
+    try {
+      const passwordHash = await hash(password, 10);
+      const userId = await prisma.$transaction(async (tx) => {
+        const user = await tx.user.create({
+          data: {
+            tenantId,
+            name: row.name,
+            email: row.email,
+            departmentId: row.departmentCode ? deptByCode.get(row.departmentCode) : null,
+            status: "ACTIVE",
+            passwordHash,
+          },
+        });
+        await tx.userRole.createMany({
+          data: row.roleCodes.map((code) => ({ userId: user.id, roleId: roleByCode.get(code) as string })),
+        });
+        return user.id;
+      });
+
+      created.push({
+        email: row.email,
+        name: row.name,
+        ...(generated ? { password } : {}),
+      });
+      existingEmails.add(row.email);
+      void userId;
+    } catch (error) {
+      failed.push({ line: row.line, email: row.email, message: (error as Error).message.slice(0, 80) });
+    }
+  }
+
+  await recordAudit({
+    tenantId,
+    userId: guard.session.user.id,
+    action: "USER_CREATE",
+    resource: "user",
+    resourceId: "batch-import",
+    detail: { created: created.length, skipped: skipped.length, failed: failed.length },
+  });
+
+  revalidatePath("/console/system/users");
+  return { ok: true, created, skipped, failed };
 }
 
 /** 启用或停用账号；停用会立即撤销该用户的全部会话 */
