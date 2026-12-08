@@ -4,8 +4,10 @@ export type NodeDraft = {
   id: string;
   type: "start" | "approval" | "end";
   name: string;
-  assigneeType: "role" | "user";
-  assigneeValue: string;
+  /** 审批模式：单人 / 会签 / 或签 */
+  mode: "single" | "all" | "any";
+  /** 处理人列表 */
+  assignees: { type: "role" | "user"; value: string }[];
 };
 
 export type EdgeDraft = {
@@ -36,11 +38,18 @@ export function coerceValue(op: EdgeDraft["op"], raw: string): string | number |
 export function toWorkflowSchema(nodes: NodeDraft[], edges: EdgeDraft[]) {
   const mappedNodes: WorkflowNode[] = nodes.map((node) => {
     if (node.type === "approval") {
+      const assignees = node.assignees
+        .filter((item) => item.value.trim())
+        .map((item) => ({ type: item.type, value: item.value.trim() }));
+
       return {
         id: node.id,
         type: "approval",
         name: node.name.trim(),
-        assignee: { type: node.assigneeType, value: node.assigneeValue.trim() },
+        approvalMode: node.mode,
+        assignees,
+        // 单人审批同时写 assignee，兼容只读 assignee 的旧消费方
+        ...(node.mode === "single" && assignees[0] ? { assignee: assignees[0] } : {}),
       };
     }
     return { id: node.id, type: node.type, name: node.name.trim() };
@@ -68,13 +77,19 @@ export function fromWorkflowSchema(schema: {
   nodes?: Partial<WorkflowNode>[];
   edges?: Partial<WorkflowEdge>[];
 }): { nodes: NodeDraft[]; edges: EdgeDraft[] } {
-  const nodes: NodeDraft[] = (schema.nodes ?? []).map((node, index) => ({
-    id: node.id ?? `n${index}`,
-    type: (node.type as NodeDraft["type"]) ?? "approval",
-    name: node.name ?? "",
-    assigneeType: (node.assignee?.type as "role" | "user") ?? "role",
-    assigneeValue: node.assignee?.value ?? "",
-  }));
+  const nodes: NodeDraft[] = (schema.nodes ?? []).map((node, index) => {
+    const list = [...(node.assignee ? [node.assignee] : []), ...(node.assignees ?? [])];
+    return {
+      id: node.id ?? `n${index}`,
+      type: (node.type as NodeDraft["type"]) ?? "approval",
+      name: node.name ?? "",
+      mode: (node.approvalMode as NodeDraft["mode"]) ?? "single",
+      assignees:
+        list.length > 0
+          ? list.map((item) => ({ type: item.type, value: item.value }))
+          : [{ type: "role" as const, value: "" }],
+    };
+  });
 
   const edges: EdgeDraft[] = (schema.edges ?? []).map((edge, index) => ({
     key: `e${index}`,

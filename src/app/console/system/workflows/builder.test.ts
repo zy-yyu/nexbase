@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { coerceValue, fromWorkflowSchema, nextNodeId, toWorkflowSchema, type EdgeDraft, type NodeDraft } from "./builder";
 
 const nodes: NodeDraft[] = [
-  { id: "start", type: "start", name: "发起", assigneeType: "role", assigneeValue: "" },
-  { id: "n1", type: "approval", name: "辅导员审批", assigneeType: "role", assigneeValue: "teacher" },
-  { id: "end1", type: "end", name: "结束", assigneeType: "role", assigneeValue: "" },
+  { id: "start", type: "start", name: "发起", mode: "single", assignees: [] },
+  { id: "n1", type: "approval", name: "辅导员审批", mode: "single", assignees: [{ type: "role", value: "teacher" }] },
+  { id: "end1", type: "end", name: "结束", mode: "single", assignees: [] },
 ];
 
 const edges: EdgeDraft[] = [
@@ -15,9 +15,32 @@ const edges: EdgeDraft[] = [
 describe("toWorkflowSchema", () => {
   it("只给审批节点带处理人", () => {
     const schema = toWorkflowSchema(nodes, edges);
-    expect(schema.nodes[0]).not.toHaveProperty("assignee");
-    expect(schema.nodes[1].assignee).toEqual({ type: "role", value: "teacher" });
-    expect(schema.nodes[2]).not.toHaveProperty("assignee");
+    expect(schema.nodes[0]).not.toHaveProperty("assignees");
+    expect(schema.nodes[1].assignees).toEqual([{ type: "role", value: "teacher" }]);
+    expect(schema.nodes[2]).not.toHaveProperty("assignees");
+  });
+
+  it("会签节点保留模式与多个处理人", () => {
+    const countersign: NodeDraft[] = [
+      { id: "start", type: "start", name: "发起", mode: "single", assignees: [] },
+      {
+        id: "n1",
+        type: "approval",
+        name: "会签",
+        mode: "all",
+        assignees: [
+          { type: "role", value: "teacher" },
+          { type: "role", value: "dean" },
+        ],
+      },
+      { id: "end1", type: "end", name: "结束", mode: "single", assignees: [] },
+    ];
+
+    const schema = toWorkflowSchema(countersign, edges);
+    expect(schema.nodes[1].approvalMode).toBe("all");
+    expect(schema.nodes[1].assignees).toHaveLength(2);
+    // 会签不应写单个 assignee
+    expect(schema.nodes[1]).not.toHaveProperty("assignee");
   });
 
   it("未勾选条件时不生成 condition", () => {
@@ -64,7 +87,7 @@ describe("fromWorkflowSchema", () => {
     const schema = toWorkflowSchema(nodes, edges);
     const draft = fromWorkflowSchema(schema);
     expect(draft.nodes.map((node) => node.id)).toEqual(["start", "n1", "end1"]);
-    expect(draft.nodes[1].assigneeValue).toBe("teacher");
+    expect(draft.nodes[1].assignees[0].value).toBe("teacher");
     expect(draft.edges).toHaveLength(2);
   });
 

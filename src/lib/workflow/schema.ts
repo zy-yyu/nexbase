@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { APPROVAL_MODES } from "./assignees";
 
 export const NODE_TYPES = ["start", "approval", "end"] as const;
 export type NodeType = (typeof NODE_TYPES)[number];
@@ -18,7 +19,12 @@ export const nodeSchema = z.object({
   id: z.string().min(1),
   type: z.enum(NODE_TYPES),
   name: z.string().min(1),
+  /** 单处理人（旧写法，保留兼容） */
   assignee: assigneeSchema.optional(),
+  /** 多处理人：会签 / 或签 */
+  assignees: z.array(assigneeSchema).optional(),
+  /** 审批模式：single 单人 / all 会签 / any 或签 */
+  approvalMode: z.enum(APPROVAL_MODES).optional(),
 });
 
 export const edgeSchema = z.object({
@@ -59,10 +65,23 @@ export const workflowSchemaSchema = z
     }
 
     for (const node of value.nodes) {
-      if (node.type === "approval" && !node.assignee) {
+      if (node.type !== "approval") continue;
+
+      const assigneeCount = (node.assignee ? 1 : 0) + (node.assignees?.length ?? 0);
+      if (assigneeCount === 0) {
         ctx.addIssue({
           code: "custom",
           message: `审批节点「${node.name}」缺少处理人配置`,
+          path: ["nodes"],
+        });
+        continue;
+      }
+
+      // 会签至少要有两个人才有意义，一个人开会签等于单人审批，容易配错
+      if (node.approvalMode === "all" && assigneeCount < 2) {
+        ctx.addIssue({
+          code: "custom",
+          message: `会签节点「${node.name}」至少需要两个处理人`,
           path: ["nodes"],
         });
       }
