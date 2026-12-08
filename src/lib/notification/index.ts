@@ -14,8 +14,11 @@ export type NotificationInput = {
 };
 
 /** 在业务事务里写通知，保证"任务建好"和"通知发出"同生共死 */
-export async function createNotification(tx: Tx, input: NotificationInput): Promise<void> {
-  await tx.notification.create({
+export async function createNotification(
+  tx: Tx,
+  input: NotificationInput,
+): Promise<{ id: string }> {
+  return tx.notification.create({
     data: {
       tenantId: input.tenantId,
       userId: input.userId,
@@ -25,6 +28,7 @@ export async function createNotification(tx: Tx, input: NotificationInput): Prom
       link: input.link ?? null,
       instanceId: input.instanceId ?? null,
     },
+    select: { id: true },
   });
 }
 

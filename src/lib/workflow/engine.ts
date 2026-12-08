@@ -8,6 +8,7 @@ import {
   type WorkflowSchema,
 } from "./schema";
 import { createNotification, finishedText, rejectedText, taskText } from "@/lib/notification";
+import { dispatchNotificationEmails } from "@/lib/mail/dispatch";
 
 type Tx = Prisma.TransactionClient;
 
@@ -69,6 +70,8 @@ async function advance(
     formData: Record<string, unknown> | null;
     actorId: string | null;
     definitionName: string;
+    /** 事务提交后再发邮件，这里只收集通知 id */
+    onNotification?: (id: string) => void;
   },
 ) {
   const { instanceId, tenantId, fromNodeId, schema, formData, actorId, definitionName } = params;
@@ -100,7 +103,7 @@ async function advance(
     });
     if (instance) {
       const text = finishedText(definitionName);
-      await createNotification(tx, {
+      const created = await createNotification(tx, {
         tenantId,
         userId: instance.initiatorId,
         type: "INSTANCE_FINISHED",
@@ -109,6 +112,7 @@ async function advance(
         link: `/console/workflow/${instanceId}`,
         instanceId,
       });
+      params.onNotification?.(created.id);
     }
     return;
   }
@@ -144,7 +148,7 @@ async function advance(
   // 自己分派给自己就不打扰了
   if (assigneeId !== actorId) {
     const text = taskText(definitionName, next.name);
-    await createNotification(tx, {
+    const created = await createNotification(tx, {
       tenantId,
       userId: assigneeId,
       type: "TASK_ASSIGNED",
@@ -153,6 +157,7 @@ async function advance(
       link: `/console/workflow/${instanceId}`,
       instanceId,
     });
+    params.onNotification?.(created.id);
   }
 }
 
@@ -175,6 +180,7 @@ export async function startInstance(input: StartInput): Promise<EngineResult<{ i
   if (!startNode) return { ok: false, error: "流程缺少开始节点" };
 
   try {
+    const emailIds: string[] = [];
     const instanceId = await prisma.$transaction(async (tx) => {
       const instance = await tx.workflowInstance.create({
         data: {
@@ -207,10 +213,14 @@ export async function startInstance(input: StartInput): Promise<EngineResult<{ i
         formData: input.formData ?? null,
         actorId: input.initiatorId,
         definitionName: definition.name,
+        onNotification: (id) => emailIds.push(id),
       });
 
       return instance.id;
     });
+
+    // 事务提交之后再发邮件：SMTP 慢操作不能占着数据库连接
+    void dispatchNotificationEmails(emailIds);
 
     return { ok: true, data: { instanceId } };
   } catch (error) {
@@ -237,6 +247,7 @@ export async function completeTask(input: CompleteInput): Promise<EngineResult<{
   }
 
   try {
+    const emailIds: string[] = [];
     await prisma.$transaction(async (tx) => {
       await tx.workflowTask.update({
         where: { id: task.id },
@@ -265,7 +276,7 @@ export async function completeTask(input: CompleteInput): Promise<EngineResult<{
         });
 
         const text = rejectedText(task.instance.definition.name);
-        await createNotification(tx, {
+        const created = await createNotification(tx, {
           tenantId: input.tenantId,
           userId: task.instance.initiatorId,
           type: "INSTANCE_REJECTED",
@@ -274,6 +285,7 @@ export async function completeTask(input: CompleteInput): Promise<EngineResult<{
           link: `/console/workflow/${task.instanceId}`,
           instanceId: task.instanceId,
         });
+        emailIds.push(created.id);
         return;
       }
 
@@ -285,8 +297,11 @@ export async function completeTask(input: CompleteInput): Promise<EngineResult<{
         formData: (task.instance.formData as Record<string, unknown> | null) ?? null,
         actorId: input.actorId,
         definitionName: task.instance.definition.name,
+        onNotification: (id) => emailIds.push(id),
       });
     });
+
+    void dispatchNotificationEmails(emailIds);
 
     return { ok: true, data: { instanceId: task.instanceId } };
   } catch (error) {
@@ -306,8 +321,9 @@ export type CancelInput = {
  * 待办任务一并关闭，避免处理人看到已经作废的单子。
  */
 export async function cancelInstance(input: CancelInput): Promise<EngineResult<{ instanceId: string }>> {
+  const emailIds: string[] = [];
   try {
-    return await prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx): Promise<EngineResult<{ instanceId: string }>> => {
       const instance = await tx.workflowInstance.findFirst({
         where: { id: input.instanceId, tenantId: input.tenantId },
         include: { definition: { select: { name: true } } },
@@ -347,7 +363,7 @@ export async function cancelInstance(input: CancelInput): Promise<EngineResult<{
 
       // 通知正在处理的人，避免他们点开一个已经作废的单子
       for (const task of pending) {
-        await createNotification(tx, {
+        const created = await createNotification(tx, {
           tenantId: input.tenantId,
           userId: task.assigneeId,
           type: "INSTANCE_FINISHED",
@@ -356,10 +372,14 @@ export async function cancelInstance(input: CancelInput): Promise<EngineResult<{
           link: `/console/workflow/${instance.id}`,
           instanceId: instance.id,
         });
+        emailIds.push(created.id);
       }
 
       return { ok: true, data: { instanceId: instance.id } };
     });
+
+    if (result.ok) void dispatchNotificationEmails(emailIds);
+    return result;
   } catch (error) {
     return { ok: false, error: (error as Error).message };
   }
