@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/auth/session";
+import { scopedUserIds } from "@/lib/auth/scope";
 import { AUDIT_LABELS, type AuditAction } from "@/lib/audit";
 import { EmptyState, PageHeader } from "@/components/console/ui";
 
@@ -16,8 +17,14 @@ const inputClass =
 const ACTION_OPTIONS = Object.entries(AUDIT_LABELS) as [AuditAction, string][];
 
 /** 查询逻辑放在组件外：渲染期不直接调用 Date.now() 这类非纯函数 */
-async function fetchLogs(params: { tenantId: string; action?: string; q?: string; days?: string }) {
-  const { tenantId, action, q, days } = params;
+async function fetchLogs(params: {
+  tenantId: string;
+  action?: string;
+  q?: string;
+  days?: string;
+  allowedUserIds?: string[] | null;
+}) {
+  const { tenantId, action, q, days, allowedUserIds } = params;
 
   const sinceDays = Number(days ?? "30");
   const since = Number.isFinite(sinceDays) && sinceDays > 0 ? new Date(Date.now() - sinceDays * 86400000) : null;
@@ -25,6 +32,9 @@ async function fetchLogs(params: { tenantId: string; action?: string; q?: string
   return prisma.auditLog.findMany({
     where: {
       tenantId,
+      // 数据范围受限时，只能看到范围内用户产生的操作；
+      // 范围外的记录（含无操作人的系统记录）一律不展示
+      ...(allowedUserIds ? { userId: { in: allowedUserIds } } : {}),
       ...(action ? { action } : {}),
       ...(since ? { createdAt: { gte: since } } : {}),
       ...(q
@@ -45,7 +55,8 @@ async function fetchLogs(params: { tenantId: string; action?: string; q?: string
 
 async function AuditList({ action, q, days }: { action?: string; q?: string; days?: string }) {
   const session = await requirePermission("system");
-  const logs = await fetchLogs({ tenantId: session.tenant.id, action, q, days });
+  const allowedUserIds = await scopedUserIds(session);
+  const logs = await fetchLogs({ tenantId: session.tenant.id, action, q, days, allowedUserIds });
 
   return (
     <div className="space-y-6">
