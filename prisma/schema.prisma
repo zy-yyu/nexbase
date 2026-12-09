@@ -84,6 +84,8 @@ model User {
   attachments Attachment[]
   notifications Notification[]
 
+  notificationPreferences NotificationPreference[]
+
   initiatedWorkflows WorkflowInstance[] @relation("Initiator")
   assignedTasks      WorkflowTask[]
   workflowLogs       WorkflowLog[]
@@ -206,6 +208,21 @@ model LoginAttempt {
   @@index([ip, createdAt])
   @@index([createdAt])
   @@map("login_attempts")
+}
+
+// 通知偏好：按类型决定是否发站内信 / 邮件。没有记录时视为全部开启。
+model NotificationPreference {
+  id        String           @id @default(cuid())
+  userId    String           @map("user_id")
+  type      NotificationType
+  inApp     Boolean          @default(true) @map("in_app")
+  email     Boolean          @default(true)
+  updatedAt DateTime         @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, type])
+  @@map("notification_preferences")
 }
 
 // 找回密码令牌：只存哈希，单次有效，过期自动失效

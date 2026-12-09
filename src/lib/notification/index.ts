@@ -1,4 +1,5 @@
 import type { Prisma } from "@/generated/prisma/client";
+import { choiceInTx } from "./preferences";
 
 type Tx = Prisma.TransactionClient;
 
@@ -13,11 +14,19 @@ export type NotificationInput = {
   instanceId?: string;
 };
 
-/** 在业务事务里写通知，保证"任务建好"和"通知发出"同生共死 */
+/**
+ * 在业务事务里写通知，保证"任务建好"和"通知发出"同生共死。
+ *
+ * 用户关掉了某类通知的站内信时直接不创建（该类通知对他是完全静默的），
+ * 返回 null 由调用方决定是否还要发邮件。
+ */
 export async function createNotification(
   tx: Tx,
   input: NotificationInput,
-): Promise<{ id: string }> {
+): Promise<{ id: string } | null> {
+  const choice = await choiceInTx(tx, input.userId, input.type);
+  if (!choice.inApp) return null;
+
   return tx.notification.create({
     data: {
       tenantId: input.tenantId,
