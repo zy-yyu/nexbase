@@ -75,3 +75,80 @@ export async function saveFormAction(input: SaveFormInput): Promise<SaveFormResu
   revalidatePath("/console/form");
   return { ok: true };
 }
+
+export type FormImportResult = {
+  ok: boolean;
+  error?: string;
+  code?: string;
+  name?: string;
+  renamed?: boolean;
+};
+
+/** 导入表单定义 JSON；编码冲突自动加后缀，一律以草稿创建 */
+export async function importFormAction(text: string): Promise<FormImportResult> {
+  const session = await getSession();
+  if (!session) return { ok: false, error: "登录已失效，请重新登录" };
+  if (!session.permissions.includes("form")) return { ok: false, error: "没有表单管理权限" };
+
+  let payload: unknown;
+  try {
+    payload = JSON.parse(text);
+  } catch {
+    return { ok: false, error: "不是合法的 JSON" };
+  }
+
+  const data = payload as { code?: unknown; name?: unknown; description?: unknown; schema?: unknown };
+  if (typeof data.code !== "string" || typeof data.name !== "string") {
+    return { ok: false, error: "缺少 code 或 name 字段" };
+  }
+
+  const baseCode = data.code.trim().toLowerCase();
+  if (!CODE_RE.test(baseCode)) {
+    return { ok: false, error: `编码 ${baseCode} 不符合规则（小写字母开头，3-32 位）` };
+  }
+
+  const parsed = formSchemaSchema.safeParse(data.schema);
+  if (!parsed.success) {
+    const first = parsed.error.issues[0];
+    return { ok: false, error: `表单定义不合法：${first.path.join(".")} ${first.message}` };
+  }
+
+  const tenantId = session.tenant.id;
+  const existing = await prisma.formDefinition.findMany({ where: { tenantId }, select: { code: true } });
+  const taken = new Set(existing.map((row) => row.code));
+
+  let code = baseCode;
+  let renamed = false;
+  let suffix = 1;
+  while (taken.has(code)) {
+    code = `${baseCode}-copy${suffix === 1 ? "" : suffix}`;
+    renamed = true;
+    suffix += 1;
+    if (suffix > 50) return { ok: false, error: "同名表单太多，请先整理" };
+  }
+
+  const name = data.name.trim().slice(0, 60) || code;
+
+  await prisma.formDefinition.create({
+    data: {
+      tenantId,
+      code,
+      name,
+      description: typeof data.description === "string" ? data.description.slice(0, 200) : null,
+      schema: parsed.data,
+      status: "DRAFT",
+    },
+  });
+
+  await recordAudit({
+    tenantId,
+    userId: session.user.id,
+    action: "FORM_SAVE",
+    resource: "form_definition",
+    resourceId: code,
+    detail: { name, importedFrom: baseCode, renamed, fields: parsed.data.fields.length },
+  });
+
+  revalidatePath("/console/form");
+  return { ok: true, code, name, renamed };
+}
