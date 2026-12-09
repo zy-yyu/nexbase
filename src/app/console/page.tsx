@@ -1,65 +1,274 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
+import { prisma } from "@/lib/db";
 import { requireSession } from "@/lib/auth/session";
+import { scopedUserIds } from "@/lib/auth/scope";
+import { averageApprovalHours, growthRate, summarizeDaily, topN } from "@/lib/stats/overview";
 
 export const metadata: Metadata = {
   title: "工作台",
 };
 
-function Card({ label, value, hint }: { label: string; value: string; hint?: string }) {
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const STATUS_LABEL: Record<string, string> = {
+  RUNNING: "审批中",
+  APPROVED: "已通过",
+  REJECTED: "已驳回",
+  CANCELED: "已撤回",
+};
+
+function StatCard({
+  label,
+  value,
+  hint,
+  tone,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  tone?: "up" | "down" | "flat";
+}) {
+  const hintTone =
+    tone === "up" ? "text-emerald-600" : tone === "down" ? "text-red-500" : "text-muted";
+
   return (
     <div className="rounded-xl border border-line bg-background p-5">
       <p className="text-xs text-muted">{label}</p>
-      <p className="mt-2 text-lg font-semibold">{value}</p>
-      {hint ? <p className="mt-1 text-xs text-muted">{hint}</p> : null}
+      <p className="mt-2 text-2xl font-semibold tracking-tight">{value}</p>
+      {hint ? <p className={`mt-1 text-xs ${hintTone}`}>{hint}</p> : null}
+    </div>
+  );
+}
+
+function TrendChart({ points }: { points: { label: string; count: number }[] }) {
+  const max = Math.max(...points.map((point) => point.count), 1);
+
+  return (
+    <div className="flex h-32 items-end gap-1.5">
+      {points.map((point) => (
+        <div key={point.label} className="group flex flex-1 flex-col items-center gap-1">
+          <span className="text-[10px] text-muted opacity-0 transition-opacity group-hover:opacity-100">
+            {point.count}
+          </span>
+          <div
+            className="w-full rounded-t bg-brand/70 transition-colors group-hover:bg-brand"
+            style={{ height: `${Math.max((point.count / max) * 100, point.count > 0 ? 6 : 2)}%` }}
+            title={`${point.label}：${point.count} 条`}
+          />
+          <span className="text-[10px] text-muted">{point.label}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function RankList({
+  title,
+  rows,
+  empty,
+}: {
+  title: string;
+  rows: { name: string; count: number }[];
+  empty: string;
+}) {
+  const max = Math.max(...rows.map((row) => row.count), 1);
+
+  return (
+    <div className="rounded-xl border border-line bg-background p-5">
+      <h2 className="text-sm font-semibold">{title}</h2>
+      {rows.length === 0 ? (
+        <p className="mt-3 text-xs text-muted">{empty}</p>
+      ) : (
+        <ul className="mt-3 space-y-2">
+          {rows.map((row) => (
+            <li key={row.name} className="flex items-center gap-3">
+              <span className="w-28 shrink-0 truncate text-xs text-muted" title={row.name}>
+                {row.name}
+              </span>
+              <span className="h-2 flex-1 overflow-hidden rounded-full bg-surface">
+                <span
+                  className="block h-full rounded-full bg-brand/60"
+                  style={{ width: `${(row.count / max) * 100}%` }}
+                />
+              </span>
+              <span className="w-6 shrink-0 text-right text-xs tabular-nums text-muted">{row.count}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
 
 async function Dashboard() {
   const session = await requireSession();
+  const tenantId = session.tenant.id;
+
+  const now = new Date();
+  const windowStart = new Date(now.getTime() - 13 * DAY_MS);
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const prevMonthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+
+  // 数据范围：部门级管理员只统计自己范围内发起的申请
+  const allowed = await scopedUserIds(session);
+  const scopeWhere = allowed ? { initiatorId: { in: allowed } } : {};
+
+  const [recent, monthCount, prevMonthCount, myPending, doneTasks] = await Promise.all([
+    prisma.workflowInstance.findMany({
+      where: { tenantId, startedAt: { gte: windowStart }, ...scopeWhere },
+      select: {
+        startedAt: true,
+        status: true,
+        definition: { select: { name: true } },
+        initiator: { select: { department: { select: { name: true } } } },
+      },
+    }),
+    prisma.workflowInstance.count({
+      where: { tenantId, startedAt: { gte: monthStart }, ...scopeWhere },
+    }),
+    prisma.workflowInstance.count({
+      where: { tenantId, startedAt: { gte: prevMonthStart, lt: monthStart }, ...scopeWhere },
+    }),
+    prisma.workflowTask.count({ where: { tenantId, assigneeId: session.user.id, status: "PENDING" } }),
+    prisma.workflowTask.findMany({
+      where: {
+        tenantId,
+        status: { in: ["APPROVED", "REJECTED"] },
+        completedAt: { gte: new Date(now.getTime() - 30 * DAY_MS) },
+      },
+      select: { createdAt: true, completedAt: true },
+    }),
+  ]);
+
+  const daily = summarizeDaily(recent.map((item) => item.startedAt), 14, now);
+  const recentTotal = daily.reduce((sum, point) => sum + point.count, 0);
+  const avgHours = averageApprovalHours(doneTasks);
+  const growth = growthRate(monthCount, prevMonthCount);
+
+  const statusCounts = recent.reduce<Record<string, number>>((acc, item) => {
+    acc[item.status] = (acc[item.status] ?? 0) + 1;
+    return acc;
+  }, {});
+
+  const workflowCounts = new Map<string, number>();
+  const departmentCounts = new Map<string, number>();
+  for (const item of recent) {
+    const name = item.definition.name;
+    workflowCounts.set(name, (workflowCounts.get(name) ?? 0) + 1);
+
+    const dept = item.initiator.department?.name ?? "未分配部门";
+    departmentCounts.set(dept, (departmentCounts.get(dept) ?? 0) + 1);
+  }
+
+  const statusTotal = Math.max(recent.length, 1);
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">工作台</h1>
-        <p className="mt-1 text-sm text-muted">
-          欢迎回来，{session.user.name}。下面的信息来自你当前登录的租户与角色。
-        </p>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Card label="当前租户" value={session.tenant.name} hint={session.tenant.code} />
-        <Card
-          label="角色"
-          value={session.roles.map((role) => role.name).join("、") || "无"}
-          hint={session.roles.map((role) => role.dataScope).join("、")}
-        />
-        <Card label="已授予权限" value={String(session.permissions.length)} hint="菜单与操作点" />
-        <Card label="登录账号" value={session.user.email} hint={session.user.id.slice(0, 12)} />
-      </div>
-
-      <div className="rounded-xl border border-line bg-background p-6">
-        <h2 className="text-sm font-semibold">权限清单</h2>
-        <p className="mt-1 text-xs text-muted">这些是服务端会话解析出来的权限码，左侧菜单按它渲染。</p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          {session.permissions.map((code) => (
-            <span
-              key={code}
-              className="rounded-full border border-line bg-surface px-3 py-1 font-mono text-xs text-muted"
-            >
-              {code}
-            </span>
-          ))}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight">工作台</h1>
+          <p className="mt-1 text-sm text-muted">
+            欢迎回来，{session.user.name}。数据来自你可见的范围{allowed ? "（本部门及下级）" : "（全租户）"}。
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Link
+            href="/console/hall"
+            className="rounded-lg border border-line px-4 py-2 text-sm text-muted transition-colors hover:bg-surface hover:text-foreground"
+          >
+            去办事大厅
+          </Link>
+          <Link
+            href="/console/workflow"
+            className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-strong"
+          >
+            处理待办
+          </Link>
         </div>
       </div>
 
-      <div className="rounded-xl border border-dashed border-line p-6">
-        <h2 className="text-sm font-semibold">下一步</h2>
-        <p className="mt-1 text-sm leading-6 text-muted">
-          办事大厅、流程管理与表单管理还在建设中。当前这一版已经打通了登录、会话、权限解析与菜单渲染，
-          之后新增的模块会沿用同一套权限码。
-        </p>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label="本月申请"
+          value={String(monthCount)}
+          hint={
+            growth === null
+              ? prevMonthCount === 0 ? "上月无数据" : undefined
+              : `环比上月 ${growth >= 0 ? "+" : ""}${growth.toFixed(0)}%`
+          }
+          tone={growth === null ? "flat" : growth >= 0 ? "up" : "down"}
+        />
+        <StatCard label="待我处理" value={String(myPending)} hint={myPending > 0 ? "点右上「处理待办」" : "暂无积压"} />
+        <StatCard
+          label="平均审批时长"
+          value={avgHours === null ? "—" : `${avgHours.toFixed(1)} 小时`}
+          hint="近 30 天已完成待办"
+        />
+        <StatCard label="近 14 天申请" value={String(recentTotal)} hint={`日均 ${(recentTotal / 14).toFixed(1)} 条`} />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <div className="rounded-xl border border-line bg-background p-5 lg:col-span-2">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold">申请趋势</h2>
+            <span className="text-xs text-muted">近 14 天</span>
+          </div>
+          <div className="mt-4">
+            <TrendChart points={daily} />
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-line bg-background p-5">
+          <h2 className="text-sm font-semibold">状态分布</h2>
+          <div className="mt-4 space-y-2">
+            {Object.keys(STATUS_LABEL).map((status) => {
+              const count = statusCounts[status] ?? 0;
+              return (
+                <div key={status} className="flex items-center gap-3">
+                  <span className="w-14 shrink-0 text-xs text-muted">{STATUS_LABEL[status]}</span>
+                  <span className="h-2 flex-1 overflow-hidden rounded-full bg-surface">
+                    <span
+                      className="block h-full rounded-full bg-brand/60"
+                      style={{ width: `${(count / statusTotal) * 100}%` }}
+                    />
+                  </span>
+                  <span className="w-6 shrink-0 text-right text-xs tabular-nums text-muted">{count}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <RankList title="流程使用 Top 5" rows={topN(workflowCounts, 5)} empty="近 14 天还没有发起过申请" />
+        <RankList title="部门申请量 Top 5" rows={topN(departmentCounts, 5)} empty="近 14 天还没有发起过申请" />
+      </div>
+
+      <div className="rounded-xl border border-line bg-background p-5">
+        <h2 className="text-sm font-semibold">当前身份</h2>
+        <div className="mt-3 grid gap-3 text-xs text-muted sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <p className="text-[11px]">租户</p>
+            <p className="mt-0.5 text-sm text-foreground">{session.tenant.name}</p>
+          </div>
+          <div>
+            <p className="text-[11px]">角色</p>
+            <p className="mt-0.5 text-sm text-foreground">
+              {session.roles.map((role) => role.name).join("、") || "无"}
+            </p>
+          </div>
+          <div>
+            <p className="text-[11px]">权限数</p>
+            <p className="mt-0.5 text-sm text-foreground">{session.permissions.length}</p>
+          </div>
+          <div>
+            <p className="text-[11px]">账号</p>
+            <p className="mt-0.5 truncate text-sm text-foreground">{session.user.email}</p>
+          </div>
+        </div>
       </div>
     </div>
   );
