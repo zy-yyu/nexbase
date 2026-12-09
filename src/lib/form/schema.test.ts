@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_FILES, formatDateRange, formatMoney, validateValues, type FormSchema } from "./schema";
+import { MAX_FILES, formatDateRange, formatMoney, isFieldVisible, validateValues, type FormSchema } from "./schema";
 
 const schema: FormSchema = {
   title: "测试表单",
@@ -240,5 +240,63 @@ describe("人员选择字段", () => {
   it("必填时不能为空", () => {
     const result = validateValues(userSchema, {});
     expect(result.ok).toBe(false);
+  });
+});
+
+describe("联动显示的条件运算符", () => {
+  const base = { id: "extra", type: "text" as const, label: "补充说明" };
+
+  it("缺省按等于判断", () => {
+    const field = { ...base, visibleWhen: { field: "kind", equals: "other" } };
+    expect(isFieldVisible(field, { kind: "other" })).toBe(true);
+    expect(isFieldVisible(field, { kind: "leave" })).toBe(false);
+  });
+
+  it("不等于", () => {
+    const field = { ...base, visibleWhen: { field: "kind", operator: "notEquals" as const, equals: "leave" } };
+    expect(isFieldVisible(field, { kind: "leave" })).toBe(false);
+    expect(isFieldVisible(field, { kind: "other" })).toBe(true);
+  });
+
+  it("属于其中之一", () => {
+    const field = {
+      ...base,
+      visibleWhen: { field: "level", operator: "in" as const, values: ["urgent", "high"] },
+    };
+    expect(isFieldVisible(field, { level: "urgent" })).toBe(true);
+    expect(isFieldVisible(field, { level: "low" })).toBe(false);
+  });
+
+  it("为空时显示", () => {
+    const field = { ...base, visibleWhen: { field: "remark", operator: "empty" as const } };
+    expect(isFieldVisible(field, { remark: "" })).toBe(true);
+    expect(isFieldVisible(field, {})).toBe(true);
+    expect(isFieldVisible(field, { remark: "有内容" })).toBe(false);
+  });
+
+  it("没有联动条件时始终显示", () => {
+    expect(isFieldVisible(base, {})).toBe(true);
+  });
+
+  it("隐藏字段不参与校验也不进入结果", () => {
+    const schema2: FormSchema = {
+      title: "条件表单",
+      fields: [
+        { id: "need", type: "switch", label: "需要邮寄" },
+        {
+          id: "address",
+          type: "text",
+          label: "地址",
+          required: true,
+          visibleWhen: { field: "need", equals: true },
+        },
+      ],
+    };
+    const hidden = validateValues(schema2, { need: false });
+    expect(hidden.ok).toBe(true);
+    if (hidden.ok) expect(hidden.data.address).toBeUndefined();
+
+    const shown = validateValues(schema2, { need: true });
+    expect(shown.ok).toBe(false);
   });
 });

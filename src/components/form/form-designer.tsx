@@ -470,13 +470,13 @@ export function FormDesigner({ initial }: { initial?: DesignerInitial }) {
 
                 <div className="rounded-lg border border-dashed border-line p-3">
                   <p className="text-xs text-muted">联动显示（可选）</p>
-                  <div className="mt-2 grid grid-cols-2 gap-2">
+                  <div className="mt-2 grid gap-2">
                     <select
                       value={current.visibleWhen?.field ?? ""}
                       onChange={(e) =>
                         patchField(selected as number, {
                           visibleWhen: e.target.value
-                            ? { field: e.target.value, equals: current.visibleWhen?.equals ?? true }
+                            ? { field: e.target.value, operator: "equals", equals: true }
                             : undefined,
                         })
                       }
@@ -491,17 +491,62 @@ export function FormDesigner({ initial }: { initial?: DesignerInitial }) {
                           </option>
                         ))}
                     </select>
-                    <input
-                      value={String(current.visibleWhen?.equals ?? "")}
-                      placeholder="等于该值时显示"
-                      onChange={(e) => {
-                        if (!current.visibleWhen) return;
-                        const raw = e.target.value;
-                        const equals = raw === "true" ? true : raw === "false" ? false : raw;
-                        patchField(selected as number, { visibleWhen: { ...current.visibleWhen, equals } });
-                      }}
-                      className={inputClass}
-                    />
+
+                    {current.visibleWhen ? (
+                      <div className="grid grid-cols-2 gap-2">
+                        <select
+                          value={current.visibleWhen.operator ?? "equals"}
+                          onChange={(e) =>
+                            patchField(selected as number, {
+                              visibleWhen: {
+                                ...current.visibleWhen!,
+                                operator: e.target.value as "equals" | "notEquals" | "in" | "empty",
+                              },
+                            })
+                          }
+                          className={inputClass}
+                        >
+                          <option value="equals">等于</option>
+                          <option value="notEquals">不等于</option>
+                          <option value="in">属于其中之一</option>
+                          <option value="empty">为空</option>
+                        </select>
+
+                        {(current.visibleWhen.operator ?? "equals") === "empty" ? (
+                          <span className="self-center text-xs text-muted">该字段留空时显示</span>
+                        ) : (current.visibleWhen.operator ?? "equals") === "in" ? (
+                          <input
+                            value={(current.visibleWhen.values ?? []).map(String).join(",")}
+                            placeholder="多个值用逗号分隔"
+                            onChange={(e) =>
+                              patchField(selected as number, {
+                                visibleWhen: {
+                                  ...current.visibleWhen!,
+                                  values: e.target.value
+                                    .split(",")
+                                    .map((item) => item.trim())
+                                    .filter(Boolean),
+                                },
+                              })
+                            }
+                            className={inputClass}
+                          />
+                        ) : (
+                          <input
+                            value={String(current.visibleWhen.equals ?? "")}
+                            placeholder="比较的值"
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              const equals = raw === "true" ? true : raw === "false" ? false : raw;
+                              patchField(selected as number, {
+                                visibleWhen: { ...current.visibleWhen!, equals },
+                              });
+                            }}
+                            className={inputClass}
+                          />
+                        )}
+                      </div>
+                    ) : null}
                   </div>
                 </div>
               </div>
