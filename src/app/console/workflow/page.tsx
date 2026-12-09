@@ -27,8 +27,16 @@ function StatusBadge({ status }: { status: string }) {
   return <span className={`rounded-full px-2.5 py-1 text-xs ${tone}`}>{STATUS_LABEL[status] ?? status}</span>;
 }
 
+/** 待办挂了多少小时（不足阈值返回 0） */
+function overdueHours(createdAt: Date, now: Date): number {
+  const hours = Math.floor((now.getTime() - createdAt.getTime()) / 3_600_000);
+  const threshold = Number(process.env.TASK_REMIND_HOURS ?? "24");
+  return hours >= threshold ? hours : 0;
+}
+
 async function WorkflowBoard() {
   const session = await requirePermission("workflow");
+  const now = new Date();
 
   const [pendingTasks, handledTasks] = await Promise.all([
     prisma.workflowTask.findMany({
@@ -94,6 +102,12 @@ async function WorkflowBoard() {
                     <p className="mt-1 text-xs text-muted">
                       发起人 {task.instance.initiator.name} · 节点 {task.nodeName}
                     </p>
+                    {overdueHours(task.createdAt, now) > 0 ? (
+                      <p className="mt-1 text-xs text-amber-600">
+                        已等待 {overdueHours(task.createdAt, now)} 小时
+                        {task.remindedAt ? " · 已催办" : ""}
+                      </p>
+                    ) : null}
                   </div>
                   <StatusBadge status={task.instance.status} />
                 </div>

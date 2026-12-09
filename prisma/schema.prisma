@@ -363,10 +363,13 @@ model WorkflowTask {
   comment     String?
   createdAt   DateTime   @default(now()) @map("created_at")
   completedAt DateTime?  @map("completed_at")
+  /// 最近一次催办时间：避免同一待办被反复打扰
+  remindedAt  DateTime?  @map("reminded_at")
 
   instance WorkflowInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
   assignee User             @relation(fields: [assigneeId], references: [id])
 
+  @@index([tenantId, status, createdAt])
   @@index([tenantId, assigneeId, status])
   @@index([instanceId])
   @@map("workflow_tasks")
