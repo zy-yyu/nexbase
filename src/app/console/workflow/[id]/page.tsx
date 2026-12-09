@@ -94,7 +94,9 @@ async function InstanceDetail({ id }: { id: string }) {
 
   // 审批节点视图：会签/或签需要看到"谁通过了、谁还没处理"
   let definitionNodes: WorkflowNode[] = [];
-  const parsedDefinition = workflowSchemaSchema.safeParse(instance.definition.schema);
+  // 优先用发起时的快照：定义后来改成会签，历史申请也不该显示错模式
+  const snapshot = instance.schemaSnapshot ?? instance.definition.schema;
+  const parsedDefinition = workflowSchemaSchema.safeParse(snapshot);
   if (parsedDefinition.success) definitionNodes = parsedDefinition.data.nodes;
 
   const nodeViews = definitionNodes
@@ -204,7 +206,13 @@ async function InstanceDetail({ id }: { id: string }) {
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-medium">{view.node.name}</span>
                     <span className="rounded-full bg-surface px-2 py-0.5 text-[11px] text-muted">
-                      {view.mode === "all" ? "会签" : view.mode === "any" ? "或签" : "单人"}
+                      {view.tasks.length > 1 && view.mode === "single"
+                        ? "多人"
+                        : view.mode === "all"
+                          ? "会签"
+                          : view.mode === "any"
+                            ? "或签"
+                            : "单人"}
                     </span>
                     {view.tasks.length > 1 ? (
                       <span className="text-[11px] text-muted">

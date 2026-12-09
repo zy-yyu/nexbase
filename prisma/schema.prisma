@@ -286,6 +286,8 @@ model WorkflowInstance {
   initiatorId       String         @map("initiator_id")
   formCode          String?        @map("form_code")
   formData          Json?          @map("form_data")
+  /// 发起时的流程定义快照：定义后来被改过，也能还原当时的节点与模式
+  schemaSnapshot    Json?          @map("schema_snapshot")
   status            InstanceStatus @default(RUNNING)
   currentNodeId     String?        @map("current_node_id")
   startedAt         DateTime       @default(now()) @map("started_at")

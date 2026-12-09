@@ -213,6 +213,8 @@ export async function startInstance(input: StartInput): Promise<EngineResult<{ i
           initiatorId: input.initiatorId,
           formCode: input.formCode ?? null,
           formData: (input.formData ?? {}) as Prisma.InputJsonValue,
+          // 存快照：之后流程定义被改，历史申请仍按当时的结构展示
+          schemaSnapshot: schema as unknown as Prisma.InputJsonValue,
           currentNodeId: startNode.id,
         },
       });
