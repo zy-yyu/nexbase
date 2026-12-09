@@ -55,6 +55,13 @@ async function SystemOverview() {
       ready: true,
     },
     {
+      href: "/console/system/import-config",
+      title: "配置搬迁",
+      desc: "导出整个租户的配置包，或把另一套环境的组织与流程导入进来。",
+      stat: "只补不覆盖",
+      ready: true,
+    },
+    {
       href: "/console/system/audit",
       title: "审计日志",
       desc: "查询登录、权限变更、审批与配置操作，定位问题时看这里。",
