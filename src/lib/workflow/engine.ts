@@ -130,7 +130,7 @@ async function advance(
         link: `/console/workflow/${instanceId}`,
         instanceId,
       });
-      params.onNotification?.(created.id);
+      if (created) params.onNotification?.(created.id);
     }
     return;
   }
@@ -163,7 +163,7 @@ async function advance(
         link: `/console/workflow/${instanceId}`,
         instanceId,
       });
-      params.onNotification?.(created.id);
+      if (created) params.onNotification?.(created.id);
     }
   }
 
@@ -324,7 +324,7 @@ export async function completeTask(input: CompleteInput): Promise<EngineResult<{
           link: `/console/workflow/${task.instanceId}`,
           instanceId: task.instanceId,
         });
-        emailIds.push(created.id);
+        if (created) emailIds.push(created.id);
         return;
       }
 
@@ -440,7 +440,7 @@ export async function cancelInstance(input: CancelInput): Promise<EngineResult<{
           link: `/console/workflow/${instance.id}`,
           instanceId: instance.id,
         });
-        emailIds.push(created.id);
+        if (created) emailIds.push(created.id);
       }
 
       return { ok: true, data: { instanceId: instance.id } };
@@ -516,7 +516,7 @@ export async function transferTask(input: TransferInput): Promise<EngineResult<{
         link: `/console/workflow/${task.instanceId}`,
         instanceId: task.instanceId,
       });
-      emailIds.push(created.id);
+      if (created) emailIds.push(created.id);
 
       return { ok: true, data: { taskId: task.id } };
     });
