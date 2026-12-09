@@ -22,6 +22,8 @@ const TYPE_LABELS: Record<FieldType, string> = {
   radio: "单选",
   checkbox: "多选",
   switch: "开关",
+  money: "金额",
+  dateRange: "日期区间",
   file: "附件",
   divider: "分隔线",
 };
@@ -44,8 +46,15 @@ function makeField(type: FieldType, index: number): FormField {
     id: `${type}_${index}`,
     type,
     label: TYPE_LABELS[type],
-    width: type === "textarea" || type === "divider" || type === "file" ? "full" : "half",
+    width:
+      type === "textarea" || type === "divider" || type === "file" || type === "dateRange"
+        ? "full"
+        : "half",
   };
+  if (type === "money") {
+    field.currency = "元";
+    field.precision = 2;
+  }
   if (OPTION_TYPES.includes(type)) {
     field.options = [
       { label: "选项一", value: "option1" },

@@ -201,6 +201,50 @@ export function FormRenderer({
             onChange={(event) => update(field.id, event.target.value)}
           />
         );
+      case "money": {
+        const currency = field.currency ?? "元";
+        return (
+          <div className="flex items-center gap-2">
+            <input
+              {...common}
+              type="number"
+              // 用 any 而不是 0.01：浏览器会对超精度输入直接判 invalid，
+              // 把「四舍五入」的责任留给校验层，用户输入 1234.567 不该点不动提交
+              step="any"
+              min="0"
+              value={values[field.id] === undefined ? "" : String(values[field.id])}
+              onChange={(event) => update(field.id, event.target.value)}
+            />
+            <span className="shrink-0 text-xs text-muted">{currency}</span>
+          </div>
+        );
+      }
+      case "dateRange": {
+        const draft = (values[field.id] ?? {}) as { start?: string; end?: string };
+        return (
+          <div className="flex items-center gap-2">
+            <input
+              {...common}
+              type="date"
+              aria-label={`${field.label}开始日期`}
+              value={draft.start ?? ""}
+              onChange={(event) =>
+                update(field.id, { start: event.target.value, end: draft.end ?? "" })
+              }
+            />
+            <span className="shrink-0 text-xs text-muted">至</span>
+            <input
+              {...common}
+              type="date"
+              aria-label={`${field.label}结束日期`}
+              value={draft.end ?? ""}
+              onChange={(event) =>
+                update(field.id, { start: draft.start ?? "", end: event.target.value })
+              }
+            />
+          </div>
+        );
+      }
       case "email":
         return (
           <input

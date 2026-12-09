@@ -11,6 +11,8 @@ export const FIELD_TYPES = [
   "radio",
   "checkbox",
   "switch",
+  "money",
+  "dateRange",
   "file",
   "divider",
 ] as const;
@@ -56,6 +58,9 @@ const fieldSchema = z.object({
   rows: z.number().int().positive().optional(),
   /** 仅 file 字段使用：允许上传多个附件 */
   multiple: z.boolean().optional(),
+  /** 仅 money 字段使用：币种符号与小数位 */
+  currency: z.string().max(8).optional(),
+  precision: z.number().int().min(0).max(4).optional(),
 });
 
 export const formSchemaSchema = z.object({
@@ -129,6 +134,54 @@ export function validateValues(schema: FormSchema, raw: FormValues): ValidationR
         continue;
       }
       data[field.id] = num;
+      continue;
+    }
+
+    if (field.type === "money") {
+      const raw = typeof value === "number" ? value : Number(String(value).replace(/[,\s]/g, ""));
+      if (!Number.isFinite(raw)) {
+        errors[field.id] = `${field.label}必须是数字`;
+        continue;
+      }
+      if (raw < 0) {
+        errors[field.id] = `${field.label}不能为负数`;
+        continue;
+      }
+      const precision = field.precision ?? 2;
+      const amount = Number(raw.toFixed(precision));
+      if (field.rules?.min !== undefined && amount < field.rules.min) {
+        errors[field.id] = field.rules.message ?? `${field.label}不能小于 ${field.rules.min}`;
+        continue;
+      }
+      if (field.rules?.max !== undefined && amount > field.rules.max) {
+        errors[field.id] = field.rules.message ?? `${field.label}不能大于 ${field.rules.max}`;
+        continue;
+      }
+      data[field.id] = amount;
+      continue;
+    }
+
+    if (field.type === "dateRange") {
+      const range = (typeof value === "object" && value !== null ? value : {}) as {
+        start?: unknown;
+        end?: unknown;
+      };
+      const start = String(range.start ?? "").trim();
+      const end = String(range.end ?? "").trim();
+
+      if (!start && !end) {
+        if (field.required) errors[field.id] = requiredMessage(field);
+        continue;
+      }
+      if (!DATE_RE.test(start) || !DATE_RE.test(end)) {
+        errors[field.id] = `${field.label}需要同时选择开始与结束日期`;
+        continue;
+      }
+      if (start > end) {
+        errors[field.id] = `${field.label}的结束日期不能早于开始日期`;
+        continue;
+      }
+      data[field.id] = { start, end };
       continue;
     }
 
@@ -236,4 +289,25 @@ export function validateValues(schema: FormSchema, raw: FormValues): ValidationR
 
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return { ok: true, data };
+}
+
+/** 金额展示：千分位 + 币种，表单渲染与详情页共用 */
+export function formatMoney(value: unknown, currency = "元", precision = 2): string {
+  const num = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(num)) return "—";
+  const text = num.toLocaleString("zh-CN", {
+    minimumFractionDigits: precision,
+    maximumFractionDigits: precision,
+  });
+  return `${text} ${currency}`;
+}
+
+/** 日期区间展示 */
+export function formatDateRange(value: unknown): string {
+  if (typeof value !== "object" || value === null) return "—";
+  const range = value as { start?: unknown; end?: unknown };
+  const start = String(range.start ?? "");
+  const end = String(range.end ?? "");
+  if (!start && !end) return "—";
+  return `${start} 至 ${end}`;
 }
