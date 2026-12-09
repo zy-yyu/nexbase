@@ -3,6 +3,7 @@ import { scopedUserIds } from "@/lib/auth/scope";
 import { prisma } from "@/lib/db";
 import { apiError } from "@/lib/http/api";
 import { csvResponse, toCsv } from "@/lib/export/csv";
+import { recordAudit } from "@/lib/audit";
 
 /** 导出用户清单（含部门与角色），供人事归档或交接使用 */
 export async function GET() {
@@ -40,6 +41,15 @@ export async function GET() {
 
   const csv = toCsv(["姓名", "邮箱", "部门", "角色", "状态", "最后登录(UTC)", "创建日期"], rows);
   const filename = `users-${session.tenant.code}-${new Date().toISOString().slice(0, 10)}.csv`;
+
+  // 导出属于「把数据带出租户」，必须留痕
+  await recordAudit({
+    tenantId: session.tenant.id,
+    userId: session.user.id,
+    action: "EXPORT_DATA",
+    resource: "users",
+    detail: { rows: users.length },
+  });
 
   return csvResponse(filename, csv);
 }

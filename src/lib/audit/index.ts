@@ -27,6 +27,7 @@ export type AuditAction =
   | "DICTIONARY_SAVE"
   | "TENANT_CREATE"
   | "TENANT_TOGGLE"
+  | "EXPORT_DATA"
   | "WORKFLOW_CANCEL"
   | "WORKFLOW_TRANSFER"
   | "WORKFLOW_APPROVE"
@@ -92,6 +93,7 @@ export const AUDIT_LABELS: Record<AuditAction, string> = {
   DICTIONARY_SAVE: "维护数据字典",
   TENANT_CREATE: "创建租户",
   TENANT_TOGGLE: "启停租户",
+  EXPORT_DATA: "导出数据",
   WORKFLOW_CANCEL: "撤回申请",
   WORKFLOW_TRANSFER: "转办待办",
   WORKFLOW_APPROVE: "审批同意",
