@@ -1,5 +1,5 @@
 import type { Prisma } from "@/generated/prisma/client";
-import { headers } from "next/headers";
+import { getRequestContext } from "@/lib/http/request";
 import { prisma } from "@/lib/db";
 
 export type AuditAction =
@@ -20,6 +20,9 @@ export type AuditAction =
   | "DEPARTMENT_DELETE"
   | "WORKFLOW_START"
   | "WORKFLOW_SAVE"
+  | "PASSWORD_CHANGE"
+  | "PASSWORD_RESET"
+  | "SESSION_REVOKE"
   | "WORKFLOW_CANCEL"
   | "WORKFLOW_TRANSFER"
   | "WORKFLOW_APPROVE"
@@ -40,10 +43,7 @@ export type AuditInput = {
  */
 export async function recordAudit(input: AuditInput): Promise<void> {
   try {
-    const headerList = await headers();
-    const forwarded = headerList.get("x-forwarded-for");
-    const ip = forwarded?.split(",")[0]?.trim() ?? headerList.get("x-real-ip") ?? null;
-    const userAgent = headerList.get("user-agent")?.slice(0, 200) ?? null;
+    const { ip, userAgent } = await getRequestContext();
 
     await prisma.auditLog.create({
       data: {
@@ -81,6 +81,9 @@ export const AUDIT_LABELS: Record<AuditAction, string> = {
   DEPARTMENT_DELETE: "删除部门",
   WORKFLOW_START: "发起流程",
   WORKFLOW_SAVE: "保存流程定义",
+  PASSWORD_CHANGE: "修改密码",
+  PASSWORD_RESET: "重置密码",
+  SESSION_REVOKE: "下线会话",
   WORKFLOW_CANCEL: "撤回申请",
   WORKFLOW_TRANSFER: "转办待办",
   WORKFLOW_APPROVE: "审批同意",

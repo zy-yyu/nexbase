@@ -80,6 +80,7 @@ model User {
   roles      UserRole[]
   auditLogs  AuditLog[]
   sessions   Session[]
+  passwordResetTokens PasswordResetToken[]
   attachments Attachment[]
   notifications Notification[]
 
@@ -191,6 +192,35 @@ model AuditLog {
   @@index([tenantId, createdAt])
   @@index([userId])
   @@map("audit_logs")
+}
+
+// 登录尝试流水：用于 IP 维度限流。
+// 不挂在租户下——匿名撞库往往先试不存在的邮箱，那时还没有租户可归属。
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  ip        String?
+  email     String
+  success   Boolean
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([ip, createdAt])
+  @@index([createdAt])
+  @@map("login_attempts")
+}
+
+// 找回密码令牌：只存哈希，单次有效，过期自动失效
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique @map("token_hash")
+  userId    String    @map("user_id")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
 }
 
 // 会话表：令牌以哈希形式存储，支持主动撤销

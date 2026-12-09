@@ -6,6 +6,9 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { recordAudit } from "@/lib/audit";
 import { checkLoginLock } from "./lockout";
+import { checkIpLimit, ipWindowMinutes } from "./ip-limit";
+import { recordLoginAttempt } from "./login-attempt";
+import { getRequestContext } from "@/lib/http/request";
 import { createSession, destroySession, getSession } from "./session";
 
 export type LoginState = { error: string; email?: string };
@@ -31,6 +34,17 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
 
   const { email, password, tenant } = parsed.data;
 
+  const { ip } = await getRequestContext();
+
+  // 先按 IP 拦一道：账号锁定拦不住「换账号撞库」
+  const ipState = await checkIpLimit(ip);
+  if (ipState.limited) {
+    return {
+      error: `登录尝试过于频繁，请 ${ipWindowMinutes()} 分钟后再试`,
+      email,
+    };
+  }
+
   const users = await prisma.user.findMany({
     where: {
       email: email.toLowerCase(),
@@ -55,12 +69,14 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
         detail: { email, reason: "账号不可用" },
       });
     }
+    await recordLoginAttempt({ ip, email, success: false });
     return { error: INVALID, email };
   }
 
   // 连续失败达到阈值直接锁定，不再做密码比对——避免继续被暴力尝试
   const lock = await checkLoginLock(candidate.tenantId, candidate.id);
   if (lock.locked) {
+    await recordLoginAttempt({ ip, email, success: false });
     return {
       error: `尝试次数过多，请在 ${lock.remainingMinutes} 分钟后重试`,
       email,
@@ -69,6 +85,7 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
 
   const passwordMatches = await compare(password, candidate.passwordHash);
   if (!passwordMatches) {
+    await recordLoginAttempt({ ip, email, success: false });
     await recordAudit({
       tenantId: candidate.tenantId,
       userId: candidate.id,
@@ -79,6 +96,7 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
     return { error: INVALID, email };
   }
 
+  await recordLoginAttempt({ ip, email, success: true });
   await createSession(candidate.id, candidate.tenantId);
   await prisma.user.update({
     where: { id: candidate.id },
