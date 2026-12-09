@@ -9,6 +9,13 @@ import {
   type TransferCandidate,
 } from "@/app/console/workflow/actions";
 
+/**
+ * 审批常用语：点一下填进意见框，仍可继续编辑。
+ * 注意别和操作按钮同名——「同意」这种字眼同时出现在按钮和常用语里，
+ * 用户会犹豫该点哪个，自动化测试也会点错。
+ */
+const QUICK_COMMENTS = ["材料齐全，同意", "符合要求，同意", "请补充材料", "不符合要求，驳回"];
+
 export function TaskActions({
   taskId,
   progress,
@@ -87,6 +94,29 @@ export function TaskActions({
         placeholder="审批意见（可选）"
         className="w-full rounded-lg border border-line bg-white px-3 py-2 text-sm outline-none transition-colors focus:border-brand focus:ring-4 focus:ring-brand/10"
       />
+
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-xs text-muted">常用：</span>
+        {QUICK_COMMENTS.map((item) => (
+          <button
+            key={item}
+            type="button"
+            onClick={() => setComment(item)}
+            className="rounded-full border border-line px-2.5 py-1 text-xs text-muted transition-colors hover:border-brand hover:text-brand"
+          >
+            {item}
+          </button>
+        ))}
+        {comment ? (
+          <button
+            type="button"
+            onClick={() => setComment("")}
+            className="rounded-full px-2 py-1 text-xs text-muted underline-offset-2 hover:underline"
+          >
+            清空
+          </button>
+        ) : null}
+      </div>
 
       {transferOpen ? (
         <div className="rounded-lg border border-line bg-surface/60 p-3">
