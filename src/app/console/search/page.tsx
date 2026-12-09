@@ -114,7 +114,7 @@ async function SearchResults({ q }: { q: string }) {
       {instances.length > 0 ? (
         <section className="space-y-2">
           <h2 className="text-sm font-semibold">申请（{instances.length}）</h2>
-          <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-background">
+          <ul className="divide-y divide-line overflow-x-auto rounded-xl border border-line bg-background">
             {instances.map((item) => (
               <li key={item.id}>
                 <Link href={`/console/workflow/${item.id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-surface">
@@ -136,7 +136,7 @@ async function SearchResults({ q }: { q: string }) {
       {serviceItems.length > 0 ? (
         <section className="space-y-2">
           <h2 className="text-sm font-semibold">办事事项（{serviceItems.length}）</h2>
-          <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-background">
+          <ul className="divide-y divide-line overflow-x-auto rounded-xl border border-line bg-background">
             {serviceItems.map((item) => (
               <li key={item.code}>
                 <Link href={`/console/hall/${item.code}`} className="flex items-center justify-between px-4 py-3 hover:bg-surface">
@@ -152,7 +152,7 @@ async function SearchResults({ q }: { q: string }) {
       {forms.length > 0 || workflows.length > 0 || users.length > 0 ? (
         <section className="space-y-2">
           <h2 className="text-sm font-semibold">配置与成员</h2>
-          <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-background">
+          <ul className="divide-y divide-line overflow-x-auto rounded-xl border border-line bg-background">
             {forms.map((item) => (
               <li key={item.id}>
                 <Link href={`/console/form/${item.id}`} className="flex items-center justify-between px-4 py-3 hover:bg-surface">

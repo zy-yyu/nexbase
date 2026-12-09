@@ -131,7 +131,7 @@ async function WorkflowBoard() {
             还没有处理记录。
           </div>
         ) : (
-          <div className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-background">
+          <div className="divide-y divide-line overflow-x-auto rounded-xl border border-line bg-background">
             {handledTasks.map((task) => (
               <Link
                 key={task.id}

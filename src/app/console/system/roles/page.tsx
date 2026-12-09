@@ -29,7 +29,7 @@ async function RoleList() {
         </p>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-line">
+      <div className="overflow-x-auto rounded-xl border border-line">
         <table className="w-full text-sm">
           <thead className="bg-surface text-left text-xs text-muted">
             <tr>
