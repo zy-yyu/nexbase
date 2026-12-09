@@ -54,7 +54,10 @@ const fieldSchema = z.object({
   visibleWhen: z
     .object({
       field: z.string().min(1),
-      equals: z.union([z.string(), z.number(), z.boolean()]),
+      /** 缺省按 equals 处理，兼容早期只写 equals 的表单 */
+      operator: z.enum(["equals", "notEquals", "in", "empty"]).optional(),
+      equals: z.union([z.string(), z.number(), z.boolean()]).optional(),
+      values: z.array(z.union([z.string(), z.number(), z.boolean()])).optional(),
     })
     .optional(),
   width: z.enum(["full", "half"]).optional(),
@@ -87,18 +90,40 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^1[3-9]\d{9}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** 字段是否应当显示：联动条件不满足就跳过渲染与校验 */
-export function isFieldVisible(field: FormField, values: FormValues): boolean {
-  if (!field.visibleWhen) return true;
-  const actual = values[field.visibleWhen.field];
-  return String(actual ?? "") === String(field.visibleWhen.equals);
-}
-
 function isEmpty(value: unknown): boolean {
   if (value === undefined || value === null) return true;
   if (typeof value === "string") return value.trim() === "";
   if (Array.isArray(value)) return value.length === 0;
   return false;
+}
+
+/**
+ * 字段是否应当显示：联动条件不满足就跳过渲染与校验。
+ *
+ * 支持四种判断：
+ * - equals（缺省）：等于某值
+ * - notEquals：不等于某值
+ * - in：属于某几个值之一
+ * - empty：该字段为空
+ */
+export function isFieldVisible(field: FormField, values: FormValues): boolean {
+  const rule = field.visibleWhen;
+  if (!rule) return true;
+
+  const actual = values[rule.field];
+  const text = String(actual ?? "");
+
+  switch (rule.operator ?? "equals") {
+    case "notEquals":
+      return text !== String(rule.equals ?? "");
+    case "in":
+      return (rule.values ?? []).map(String).includes(text);
+    case "empty":
+      return isEmpty(actual);
+    case "equals":
+    default:
+      return text === String(rule.equals ?? "");
+  }
 }
 
 function requiredMessage(field: FormField) {
