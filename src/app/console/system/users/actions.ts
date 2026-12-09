@@ -1,6 +1,7 @@
 "use server";
 
 import { hash } from "bcryptjs";
+import { scopedUserIds } from "@/lib/auth/scope";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth/session";
@@ -10,6 +11,63 @@ import { checkPasswordStrength } from "@/lib/auth/password";
 import { recordAudit } from "@/lib/audit";
 
 export type UserResult = { ok: true } | { ok: false; error: string };
+
+/**
+ * 批量启用 / 停用账号。
+ * 停用会立即撤销该用户的全部会话；自己的账号不允许批量操作，避免把自己锁在外面。
+ */
+export async function bulkSetUserStatusAction(formData: FormData): Promise<void> {
+  const guard = await assertSystemAdmin();
+  if (!guard.session) return;
+
+  const ids = formData.getAll("ids").map(String).filter(Boolean);
+  const status = String(formData.get("status") ?? "");
+  if (ids.length === 0) return;
+  if (status !== "ACTIVE" && status !== "DISABLED") return;
+
+  const tenantId = guard.session.tenant.id;
+  const allowed = await scopedUserIds(guard.session);
+
+  const targets = await prisma.user.findMany({
+    where: {
+      id: { in: ids },
+      tenantId,
+      ...(allowed ? { id: { in: allowed } } : {}),
+      NOT: { id: guard.session.user.id },
+    },
+    select: { id: true, email: true },
+  });
+
+  if (targets.length === 0) return;
+
+  await prisma.$transaction([
+    prisma.user.updateMany({
+      where: { id: { in: targets.map((user) => user.id) } },
+      data: { status },
+    }),
+    ...(status === "DISABLED"
+      ? [
+          prisma.session.updateMany({
+            where: { userId: { in: targets.map((user) => user.id) }, revokedAt: null },
+            data: { revokedAt: new Date() },
+          }),
+        ]
+      : []),
+  ]);
+
+  for (const user of targets) {
+    await recordAudit({
+      tenantId,
+      userId: guard.session.user.id,
+      action: "USER_TOGGLE",
+      resource: "user",
+      resourceId: user.email,
+      detail: { status, bulk: true },
+    });
+  }
+
+  revalidatePath("/console/system/users");
+}
 
 async function assertSystemAdmin() {
   const session = await getSession();
