@@ -7,6 +7,8 @@ import { ListSkeleton } from "@/components/console/ui";
 import { WorkflowEditor } from "../workflow-editor";
 import { fromWorkflowSchema } from "../builder";
 import { loadEditorContext } from "../context";
+import { workflowSchemaSchema } from "@/lib/workflow/schema";
+import { WorkflowDiagram } from "@/components/workflow/workflow-diagram";
 
 export const metadata: Metadata = {
   title: "编辑流程",
@@ -22,6 +24,20 @@ async function EditWorkflow({ id }: { id: string }) {
   const context = await loadEditorContext(tenantId);
   const draft = fromWorkflowSchema(flow.schema as { nodes?: []; edges?: [] });
 
+  const parsedFlow = workflowSchemaSchema.safeParse(flow.schema);
+  const diagram = parsedFlow.success
+    ? {
+        nodes: parsedFlow.data.nodes.map((node) => ({ id: node.id, type: node.type, name: node.name })),
+        edges: parsedFlow.data.edges.map((edge) => ({
+          from: edge.from,
+          to: edge.to,
+          condition: edge.condition
+            ? `${edge.condition.field} ${edge.condition.op} ${edge.condition.value}`
+            : null,
+        })),
+      }
+    : null;
+
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div>
@@ -30,6 +46,13 @@ async function EditWorkflow({ id }: { id: string }) {
           {flow.name}（{flow.code}）· 当前 v{flow.version}
         </p>
       </div>
+      {diagram ? (
+        <section className="space-y-2">
+          <h2 className="text-sm font-semibold">流程结构</h2>
+          <WorkflowDiagram nodes={diagram.nodes} edges={diagram.edges} />
+        </section>
+      ) : null}
+
       <WorkflowEditor
         roles={context.roles}
         fieldOptions={context.fieldOptions}
