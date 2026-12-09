@@ -7,6 +7,8 @@ import { requirePermission } from "@/lib/auth/session";
 import { scopedUserIds } from "@/lib/auth/scope";
 import { EmptyState, ListSkeleton, PageHeader, Pagination, TableShell, Th, inputClass } from "@/components/console/ui";
 import { UserRowActions } from "./user-row-actions";
+import { BulkSelectAll } from "./bulk-select-all";
+import { bulkSetUserStatusAction } from "./actions";
 
 export const metadata: Metadata = {
   title: "用户管理",
@@ -108,10 +110,14 @@ async function UserList({ filters }: { filters: Filters }) {
         <EmptyState title="没有符合条件的账号" description="换个关键词试试，或直接新建一个账号。" />
       ) : (
         <>
-          <TableShell>
+          <form action={bulkSetUserStatusAction}>
+            <TableShell>
             <table className="w-full text-sm">
               <thead className="bg-surface text-left text-xs text-muted">
                 <tr>
+                  <Th>
+                    <BulkSelectAll />
+                  </Th>
                   <Th>账号</Th>
                   <Th>部门</Th>
                   <Th>角色</Th>
@@ -123,6 +129,15 @@ async function UserList({ filters }: { filters: Filters }) {
               <tbody className="divide-y divide-line">
                 {users.map((user) => (
                   <tr key={user.id} className="transition-colors hover:bg-surface/60">
+                    <td className="px-4 py-3">
+                      <input
+                        type="checkbox"
+                        name="ids"
+                        value={user.id}
+                        aria-label={`选择 ${user.name}`}
+                        className="size-4 accent-[var(--brand)]"
+                      />
+                    </td>
                     <td className="px-4 py-3">
                       <Link
                         href={`/console/system/users/${user.id}`}
@@ -160,7 +175,23 @@ async function UserList({ filters }: { filters: Filters }) {
                 ))}
               </tbody>
             </table>
-          </TableShell>
+            </TableShell>
+
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-background px-4 py-3 text-sm">
+              <span className="text-xs text-muted">对选中的账号：</span>
+              <select name="status" defaultValue="DISABLED" className={inputClass}>
+                <option value="DISABLED">停用</option>
+                <option value="ACTIVE">启用</option>
+              </select>
+              <button
+                type="submit"
+                className="rounded-lg border border-line px-4 py-2 text-sm text-muted transition-colors hover:border-red-300 hover:text-red-600"
+              >
+                批量执行
+              </button>
+              <span className="text-xs text-muted">停用会立即让目标账号的登录失效</span>
+            </div>
+          </form>
 
           <Pagination
             page={page}
