@@ -3,7 +3,7 @@ import { scopedUserIds } from "@/lib/auth/scope";
 import { prisma } from "@/lib/db";
 import { apiError } from "@/lib/http/api";
 import { csvResponse, toCsv } from "@/lib/export/csv";
-import { AUDIT_LABELS, type AuditAction } from "@/lib/audit";
+import { AUDIT_LABELS, recordAudit, type AuditAction } from "@/lib/audit";
 
 /** 导出最近 N 天的审计日志（默认 30 天，最多 90 天） */
 export async function GET(request: Request) {
@@ -46,6 +46,15 @@ export async function GET(request: Request) {
 
   const csv = toCsv(["时间(UTC)", "动作", "操作人", "账号", "对象", "对象 ID", "IP"], rows);
   const filename = `audit-${session.tenant.code}-${days}d-${new Date().toISOString().slice(0, 10)}.csv`;
+
+  // 导出属于「把数据带出租户」，必须留痕
+  await recordAudit({
+    tenantId: session.tenant.id,
+    userId: session.user.id,
+    action: "EXPORT_DATA",
+    resource: "audit",
+    detail: { days },
+  });
 
   return csvResponse(filename, csv);
 }

@@ -2,6 +2,7 @@ import { getSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { apiError } from "@/lib/http/api";
 import { csvResponse, toCsv } from "@/lib/export/csv";
+import { recordAudit } from "@/lib/audit";
 import { formSchemaSchema } from "@/lib/form/schema";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -121,6 +122,15 @@ export async function GET(request: Request) {
   const csv = toCsv(headers, rows);
   const suffix = code ? `-${code}` : "";
   const filename = `instances-${session.tenant.code}${suffix}-${days}d-${new Date().toISOString().slice(0, 10)}.csv`;
+
+  // 导出属于「把数据带出租户」，必须留痕
+  await recordAudit({
+    tenantId: session.tenant.id,
+    userId: session.user.id,
+    action: "EXPORT_DATA",
+    resource: "instances",
+    detail: { code: code ?? null, days },
+  });
 
   return csvResponse(filename, csv);
 }
