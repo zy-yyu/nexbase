@@ -44,7 +44,16 @@ export async function ConsoleShell({ children }: { children: React.ReactNode }) 
               <p className="truncate text-xs text-muted">{session.tenant.name}</p>
             </div>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
+            <form action="/console/search" className="hidden md:block">
+              <input
+                name="q"
+                type="search"
+                placeholder="搜索申请、事项、成员…"
+                aria-label="搜索"
+                className="w-56 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs outline-none transition-colors focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/10"
+              />
+            </form>
             <Suspense fallback={<span className="h-8 w-8" />}>
               <NotificationBell tenantId={session.tenant.id} userId={session.user.id} />
             </Suspense>
