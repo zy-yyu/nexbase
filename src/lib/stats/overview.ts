@@ -46,6 +46,15 @@ export function topN(entries: Map<string, number>, n: number): { name: string; c
     .slice(0, n);
 }
 
+/** 审批时长可读化：不足 1 小时按分钟显示，避免出现「0.0 小时」 */
+export function formatDuration(hours: number | null): string {
+  if (hours === null) return "—";
+  if (hours < 1 / 60) return "不到 1 分钟";
+  if (hours < 1) return `${Math.round(hours * 60)} 分钟`;
+  if (hours < 48) return `${hours.toFixed(1)} 小时`;
+  return `${(hours / 24).toFixed(1)} 天`;
+}
+
 /** 环比：返回增长百分比；上期为 0 时返回 null 表示无法计算 */
 export function growthRate(current: number, previous: number): number | null {
   if (previous === 0) return null;

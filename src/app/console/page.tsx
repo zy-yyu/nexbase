@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { prisma } from "@/lib/db";
 import { requireSession } from "@/lib/auth/session";
 import { scopedUserIds } from "@/lib/auth/scope";
-import { averageApprovalHours, growthRate, summarizeDaily, topN } from "@/lib/stats/overview";
+import { averageApprovalHours, formatDuration, growthRate, summarizeDaily, topN } from "@/lib/stats/overview";
 
 export const metadata: Metadata = {
   title: "工作台",
@@ -44,22 +44,28 @@ function StatCard({
 
 function TrendChart({ points }: { points: { label: string; count: number }[] }) {
   const max = Math.max(...points.map((point) => point.count), 1);
+  const CHART_HEIGHT = 96;
 
   return (
-    <div className="flex h-32 items-end gap-1.5">
-      {points.map((point) => (
-        <div key={point.label} className="group flex flex-1 flex-col items-center gap-1">
-          <span className="text-[10px] text-muted opacity-0 transition-opacity group-hover:opacity-100">
-            {point.count}
-          </span>
-          <div
-            className="w-full rounded-t bg-brand/70 transition-colors group-hover:bg-brand"
-            style={{ height: `${Math.max((point.count / max) * 100, point.count > 0 ? 6 : 2)}%` }}
-            title={`${point.label}：${point.count} 条`}
-          />
-          <span className="text-[10px] text-muted">{point.label}</span>
-        </div>
-      ))}
+    <div className="flex items-end gap-1.5" style={{ height: CHART_HEIGHT + 28 }}>
+      {points.map((point) => {
+        // 用像素高度：百分比高度在没有固定高度的 flex 子项里不生效，柱子会塌成 0
+        const height = Math.max(Math.round((point.count / max) * CHART_HEIGHT), point.count > 0 ? 4 : 2);
+
+        return (
+          <div key={point.label} className="group flex flex-1 flex-col items-center justify-end gap-1">
+            <span className="text-[10px] text-muted opacity-0 transition-opacity group-hover:opacity-100">
+              {point.count}
+            </span>
+            <div
+              className="w-full rounded-t bg-brand/70 transition-colors group-hover:bg-brand"
+              style={{ height }}
+              title={`${point.label}：${point.count} 条`}
+            />
+            <span className="whitespace-nowrap text-[10px] text-muted">{point.label}</span>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -203,7 +209,7 @@ async function Dashboard() {
         <StatCard label="待我处理" value={String(myPending)} hint={myPending > 0 ? "点右上「处理待办」" : "暂无积压"} />
         <StatCard
           label="平均审批时长"
-          value={avgHours === null ? "—" : `${avgHours.toFixed(1)} 小时`}
+          value={formatDuration(avgHours)}
           hint="近 30 天已完成待办"
         />
         <StatCard label="近 14 天申请" value={String(recentTotal)} hint={`日均 ${(recentTotal / 14).toFixed(1)} 条`} />
