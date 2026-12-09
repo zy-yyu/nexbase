@@ -1,3 +1,4 @@
+import { apiError } from "@/lib/http/api";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth/session";
 
@@ -10,9 +11,9 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const session = await getSession();
-  if (!session) return new Response("未登录", { status: 401 });
+  if (!session) return apiError(401, "未登录");
   if (!session.permissions.includes("system")) {
-    return new Response("没有系统管理权限", { status: 403 });
+    return apiError(403, "没有系统管理权限");
   }
 
   const { id } = await params;
@@ -21,7 +22,7 @@ export async function GET(
     where: { id, tenantId: session.tenant.id },
   });
 
-  if (!definition) return new Response("流程不存在", { status: 404 });
+  if (!definition) return apiError(404, "流程不存在");
 
   const payload = {
     code: definition.code,

@@ -1,3 +1,4 @@
+import { apiError } from "@/lib/http/api";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth/session";
 import { canSeeUser } from "@/lib/auth/scope";
@@ -10,7 +11,7 @@ import { readUpload } from "@/lib/storage";
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await getSession();
   if (!session) {
-    return new Response("登录已失效，请重新登录", { status: 401 });
+    return apiError(401, "登录已失效，请重新登录");
   }
 
   const { id } = await params;
@@ -20,19 +21,19 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   });
 
   if (!attachment) {
-    return new Response("文件不存在", { status: 404 });
+    return apiError(404, "文件不存在");
   }
 
   // 越权时同样返回 404：不暴露"文件存在但你无权访问"
   if (!(await canSeeUser(session, attachment.uploaderId))) {
-    return new Response("文件不存在", { status: 404 });
+    return apiError(404, "文件不存在");
   }
 
   let data: Buffer;
   try {
     data = await readUpload(attachment.storageKey);
   } catch {
-    return new Response("文件已丢失", { status: 410 });
+    return apiError(410, "文件已丢失");
   }
 
   return new Response(new Uint8Array(data), {
