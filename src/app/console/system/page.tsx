@@ -69,6 +69,13 @@ async function SystemOverview() {
       ready: true,
     },
     {
+      href: "/console/system/health",
+      title: "运行状态",
+      desc: "进程时长、内存、数据库延迟、邮件与定时任务是否就绪，一眼看清。",
+      stat: "实时读取",
+      ready: true,
+    },
+    {
       href: "/console/system/audit",
       title: "审计日志",
       desc: "查询登录、权限变更、审批与配置操作，定位问题时看这里。",
