@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/auth/session";
 import { describeScope, instanceScopeWhere, resolveScopeLevel } from "@/lib/auth/scope";
-import { EmptyState, ListSkeleton, PageHeader, TableShell, Th } from "@/components/console/ui";
+import { EmptyState, ListSkeleton, PageHeader, Pagination, TableShell, Th } from "@/components/console/ui";
 
 export const metadata: Metadata = {
   title: "全部申请",
@@ -17,7 +17,9 @@ const STATUS_LABEL: Record<string, string> = {
   CANCELED: "已撤销",
 };
 
-async function InstanceList() {
+const PAGE_SIZE = 20;
+
+async function InstanceList({ page }: { page: number }) {
   const session = await requirePermission("workflow");
   const where = await instanceScopeWhere(session);
   const level = resolveScopeLevel(session.roles);
@@ -27,7 +29,8 @@ async function InstanceList() {
     prisma.workflowInstance.findMany({
       where,
       orderBy: { startedAt: "desc" },
-      take: 50,
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
       include: {
         initiator: { select: { name: true, email: true } },
         definition: { select: { name: true } },
@@ -102,14 +105,30 @@ async function InstanceList() {
           </table>
         </TableShell>
       )}
+
+      {total > PAGE_SIZE ? (
+        <Pagination
+          page={page}
+          pageSize={PAGE_SIZE}
+          total={total}
+          basePath="/console/workflow/all"
+        />
+      ) : null}
     </div>
   );
 }
 
-export default function AllInstancesPage() {
+export default async function AllInstancesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
+  const params = await searchParams;
+  const page = Math.max(1, Number(params.page ?? "1") || 1);
+
   return (
     <Suspense fallback={<ListSkeleton />}>
-      <InstanceList />
+      <InstanceList page={page} />
     </Suspense>
   );
 }
