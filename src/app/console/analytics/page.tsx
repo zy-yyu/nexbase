@@ -108,18 +108,26 @@ async function AnalyticsBoard({ days }: { days: number }) {
         title="效率分析"
         description="看哪个流程慢、哪个节点卡。数据按发起时间落在所选区间内统计。"
         actions={
-          <div className="flex items-center gap-1 rounded-lg border border-line p-1 text-xs">
-            {RANGES.map((range) => (
-              <Link
-                key={range.days}
-                href={`/console/analytics?days=${range.days}`}
-                className={`rounded-md px-3 py-1.5 ${
-                  range.days === days ? "bg-brand text-white" : "text-muted hover:bg-surface"
-                }`}
-              >
-                {range.label}
-              </Link>
-            ))}
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={`/api/export/instances?days=${days}`}
+              className="rounded-lg border border-line px-3 py-2 text-xs text-muted transition-colors hover:bg-surface hover:text-foreground"
+            >
+              导出数据 CSV
+            </a>
+            <div className="flex items-center gap-1 rounded-lg border border-line p-1 text-xs">
+              {RANGES.map((range) => (
+                <Link
+                  key={range.days}
+                  href={`/console/analytics?days=${range.days}`}
+                  className={`rounded-md px-3 py-1.5 ${
+                    range.days === days ? "bg-brand text-white" : "text-muted hover:bg-surface"
+                  }`}
+                >
+                  {range.label}
+                </Link>
+              ))}
+            </div>
           </div>
         }
       />
