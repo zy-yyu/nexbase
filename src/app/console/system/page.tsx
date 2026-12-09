@@ -76,6 +76,13 @@ async function SystemOverview() {
       ready: true,
     },
     {
+      href: "/console/system/integrity",
+      title: "数据自检",
+      desc: "查进行中却没待办的流程、已结束还挂着的待办、没角色的账号、引用失效的事项。",
+      stat: "实时查询",
+      ready: true,
+    },
+    {
       href: "/console/system/audit",
       title: "审计日志",
       desc: "查询登录、权限变更、审批与配置操作，定位问题时看这里。",
