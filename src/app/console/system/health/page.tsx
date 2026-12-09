@@ -101,7 +101,7 @@ async function HealthBoard() {
         description="不用登服务器就能确认的关键指标。数据在每次打开页面时实时读取。"
       />
 
-      <section className="overflow-hidden rounded-xl border border-line bg-background">
+      <section className="overflow-x-auto rounded-xl border border-line bg-background">
         <table className="w-full text-sm">
           <tbody className="divide-y divide-line">
             {rows.map((row) => (

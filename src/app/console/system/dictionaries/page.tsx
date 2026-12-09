@@ -75,7 +75,7 @@ async function DictionaryList({ error }: { error?: string }) {
             还没有字典。先建一个「请假类型」试试。
           </div>
         ) : (
-          <div className="overflow-hidden rounded-xl border border-line bg-background">
+          <div className="overflow-x-auto rounded-xl border border-line bg-background">
             <table className="w-full text-sm">
               <thead className="bg-surface text-left text-xs text-muted">
                 <tr>

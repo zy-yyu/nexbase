@@ -65,7 +65,7 @@ export function Th({ children, className = "" }: { children: ReactNode; classNam
 
 /** 表格外框，统一边框与圆角 */
 export function TableShell({ children }: { children: ReactNode }) {
-  return <div className="overflow-hidden rounded-xl border border-line">{children}</div>;
+  return <div className="overflow-x-auto rounded-xl border border-line">{children}</div>;
 }
 
 /** 生成分页链接：保留筛选参数，第 1 页不带 page 参数 */

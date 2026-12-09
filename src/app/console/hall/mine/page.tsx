@@ -52,7 +52,7 @@ async function MyApplications() {
           还没有提交过申请。
         </div>
       ) : (
-        <div className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-background">
+        <div className="divide-y divide-line overflow-x-auto rounded-xl border border-line bg-background">
           {instances.map((instance) => (
             <div
               key={instance.id}

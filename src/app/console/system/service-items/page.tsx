@@ -44,7 +44,7 @@ async function ServiceItemList() {
       {items.length === 0 ? (
         <EmptyState title="还没有事项" description="点右上角「新建事项」，选一张表单和一条流程即可。" />
       ) : (
-        <div className="overflow-hidden rounded-xl border border-line">
+        <div className="overflow-x-auto rounded-xl border border-line">
           <table className="w-full text-sm">
             <thead className="bg-surface text-left text-xs text-muted">
               <tr>
