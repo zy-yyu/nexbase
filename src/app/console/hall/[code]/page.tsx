@@ -7,6 +7,8 @@ import { requireSession } from "@/lib/auth/session";
 import { formSchemaSchema } from "@/lib/form/schema";
 import { FormRenderer } from "@/components/form/form-renderer";
 import { collectDictionaryCodes, loadDictionaryOptions } from "@/lib/dictionary";
+import { workflowSchemaSchema } from "@/lib/workflow/schema";
+import { approvalChain } from "@/lib/workflow/preview";
 import { startServiceAction } from "../actions";
 
 export const metadata: Metadata = {
@@ -57,6 +59,46 @@ async function ServiceForm({ code }: { code: string }) {
     collectDictionaryCodes(parsed.data.fields),
   );
 
+  // 审批链预览：让申请人提交前就知道会经过谁
+  const definition = await prisma.workflowDefinition.findUnique({
+    where: { tenantId_code: { tenantId: session.tenant.id, code: service.workflowCode } },
+    select: { schema: true },
+  });
+  const parsedFlow = definition ? workflowSchemaSchema.safeParse(definition.schema) : null;
+
+  let chain: { id: string; name: string; assignee: string }[] = [];
+  if (parsedFlow?.success) {
+    const userAssigneeIds = parsedFlow.data.nodes.flatMap((node) =>
+      [...(node.assignees ?? []), ...(node.assignee ? [node.assignee] : [])]
+        .filter((assignee) => assignee.type === "user")
+        .map((assignee) => assignee.value),
+    );
+
+    const [roles, users] = await Promise.all([
+      prisma.role.findMany({
+        where: { tenantId: session.tenant.id },
+        select: { id: true, code: true, name: true },
+      }),
+      userAssigneeIds.length > 0
+        ? prisma.user.findMany({
+            where: { tenantId: session.tenant.id, id: { in: [...new Set(userAssigneeIds)] } },
+            select: { id: true, name: true },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    chain = approvalChain(parsedFlow.data.nodes, {
+      // 流程里既可能存角色 id，也可能存角色编码，两种都映射上
+      roles: new Map(
+        roles.flatMap((role) => [
+          [role.id, role.name] as [string, string],
+          [role.code, role.name] as [string, string],
+        ]),
+      ),
+      users: new Map(users.map((user) => [user.id, user.name])),
+    });
+  }
+
   const action = startServiceAction.bind(null, code);
 
   return (
@@ -72,6 +114,28 @@ async function ServiceForm({ code }: { code: string }) {
         <h1 className="text-xl font-semibold tracking-tight">{service.name}</h1>
         <p className="mt-1 text-sm text-muted">{service.description}</p>
       </div>
+
+      {chain.length > 0 ? (
+        <section className="rounded-xl border border-line bg-background px-5 py-4">
+          <h2 className="text-xs font-medium text-muted">审批流程（提交后依次经过）</h2>
+          <ol className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-2 text-sm">
+            <li className="rounded-full bg-surface px-3 py-1 text-xs text-muted">你提交</li>
+            {chain.map((step) => (
+              <li key={step.id} className="flex items-center gap-2">
+                <span className="text-muted">→</span>
+                <span className="rounded-full border border-line px-3 py-1">
+                  {step.name}
+                  <span className="ml-1 text-xs text-muted">{step.assignee}</span>
+                </span>
+              </li>
+            ))}
+            <li className="flex items-center gap-2">
+              <span className="text-muted">→</span>
+              <span className="rounded-full bg-surface px-3 py-1 text-xs text-muted">办结</span>
+            </li>
+          </ol>
+        </section>
+      ) : null}
 
       <FormRenderer
         schema={parsed.data}
