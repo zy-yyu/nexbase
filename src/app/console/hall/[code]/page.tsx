@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db";
 import { requireSession } from "@/lib/auth/session";
 import { formSchemaSchema } from "@/lib/form/schema";
 import { FormRenderer } from "@/components/form/form-renderer";
+import { collectDictionaryCodes, loadDictionaryOptions } from "@/lib/dictionary";
 import { startServiceAction } from "../actions";
 
 export const metadata: Metadata = {
@@ -50,6 +51,12 @@ async function ServiceForm({ code }: { code: string }) {
       ).map((user) => ({ id: user.id, name: user.name, department: user.department?.name ?? null }))
     : undefined;
 
+  // 表单引用了数据字典时，把选项一并带下来
+  const dictionaryOptions = await loadDictionaryOptions(
+    session.tenant.id,
+    collectDictionaryCodes(parsed.data.fields),
+  );
+
   const action = startServiceAction.bind(null, code);
 
   return (
@@ -71,6 +78,7 @@ async function ServiceForm({ code }: { code: string }) {
         action={action}
         successHref="/console/hall/mine"
         userOptions={userOptions}
+        dictionaryOptions={dictionaryOptions}
       />
     </div>
   );

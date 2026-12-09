@@ -48,6 +48,8 @@ const fieldSchema = z.object({
   required: z.boolean().optional(),
   defaultValue: z.union([z.string(), z.number(), z.boolean()]).optional(),
   options: z.array(optionSchema).optional(),
+  /** 选项来自数据字典：填了它就用字典选项，忽略 options */
+  dictionaryCode: z.string().min(1).max(64).optional(),
   rules: rulesSchema,
   visibleWhen: z
     .object({
@@ -239,6 +241,11 @@ export function validateValues(schema: FormSchema, raw: FormValues): ValidationR
 
     if (field.type === "checkbox") {
       const list = Array.isArray(value) ? value.map(String) : [String(value)];
+      if (field.dictionaryCode) {
+        // 选项来自字典，值域由提交时的服务端复核
+        data[field.id] = list;
+        continue;
+      }
       const allowed = new Set((field.options ?? []).map((option) => option.value));
       const invalid = list.find((item) => !allowed.has(item));
       if (invalid) {
@@ -251,7 +258,8 @@ export function validateValues(schema: FormSchema, raw: FormValues): ValidationR
 
     const text = String(value).trim();
 
-    if (field.type === "select" || field.type === "radio") {
+    // 用字典的字段不在这里校验：选项是动态的，由提交时的服务端复核
+    if (!field.dictionaryCode && (field.type === "select" || field.type === "radio")) {
       const allowed = (field.options ?? []).map((option) => option.value);
       if (!allowed.includes(text)) {
         errors[field.id] = `请选择有效的${field.label}`;

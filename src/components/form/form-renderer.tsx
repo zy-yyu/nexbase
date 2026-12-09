@@ -30,6 +30,7 @@ export function FormRenderer({
   preview = false,
   successHref,
   userOptions,
+  dictionaryOptions,
 }: {
   schema: FormSchema;
   action: (values: FormValues) => Promise<SubmitResult>;
@@ -37,8 +38,14 @@ export function FormRenderer({
   successHref?: string;
   /** 人员选择字段的候选范围（服务端按租户与数据范围给出） */
   userOptions?: UserOption[];
+  /** 数据字典选项：key 是字典 code */
+  dictionaryOptions?: Record<string, { label: string; value: string }[]>;
 }) {
   const router = useRouter();
+
+  /** 选项优先取数据字典，否则用字段自带的 options */
+  const optionsOf = (field: FormField) =>
+    field.dictionaryCode ? (dictionaryOptions?.[field.dictionaryCode] ?? []) : (field.options ?? []);
   const initialValues = useMemo(() => {
     const values: FormValues = {};
     for (const field of schema.fields) {
@@ -135,7 +142,7 @@ export function FormRenderer({
             onChange={(event) => update(field.id, event.target.value)}
           >
             <option value="">请选择</option>
-            {(field.options ?? []).map((option) => (
+            {optionsOf(field).map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>
@@ -145,7 +152,7 @@ export function FormRenderer({
       case "radio":
         return (
           <div className="flex flex-wrap gap-4 pt-1">
-            {(field.options ?? []).map((option) => (
+            {optionsOf(field).map((option) => (
               <label key={option.value} className="flex items-center gap-2 text-sm">
                 <input
                   type="radio"
@@ -164,7 +171,7 @@ export function FormRenderer({
         const current = Array.isArray(values[field.id]) ? (values[field.id] as string[]) : [];
         return (
           <div className="flex flex-wrap gap-4 pt-1">
-            {(field.options ?? []).map((option) => (
+            {optionsOf(field).map((option) => (
               <label key={option.value} className="flex items-center gap-2 text-sm">
                 <input
                   type="checkbox"
