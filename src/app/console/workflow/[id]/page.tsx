@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { prisma } from "@/lib/db";
 import { requireSession } from "@/lib/auth/session";
-import { formSchemaSchema, type FormField } from "@/lib/form/schema";
+import { formatDateRange, formatMoney, formSchemaSchema, type FormField } from "@/lib/form/schema";
 import { workflowSchemaSchema, type WorkflowNode } from "@/lib/workflow/schema";
 import { nodeApprovalMode, type ApprovalMode } from "@/lib/workflow/assignees";
 import { TaskActions } from "@/components/workflow/task-actions";
@@ -151,6 +151,12 @@ async function InstanceDetail({ id }: { id: string }) {
           ))}
         </span>
       );
+    }
+    if (field?.type === "money") {
+      return formatMoney(value, field.currency ?? "元", field.precision ?? 2);
+    }
+    if (field?.type === "dateRange") {
+      return formatDateRange(value);
     }
     if (field?.type === "checkbox" && Array.isArray(value)) {
       return value

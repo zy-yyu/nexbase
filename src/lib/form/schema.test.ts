@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_FILES, validateValues, type FormSchema } from "./schema";
+import { MAX_FILES, formatDateRange, formatMoney, validateValues, type FormSchema } from "./schema";
 
 const schema: FormSchema = {
   title: "测试表单",
@@ -136,5 +136,86 @@ describe("多附件字段", () => {
     const result = validateValues(single, { attach: "abcdefgh" });
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.data.attach).toBe("abcdefgh");
+  });
+});
+
+describe("金额字段", () => {
+  const moneySchema: FormSchema = {
+    title: "报销",
+    fields: [
+      { id: "amount", type: "money", label: "报销金额", required: true, currency: "元", precision: 2, rules: { min: 0.01, max: 50000 } },
+    ],
+  };
+
+  it("接受合法金额并保留两位小数", () => {
+    const result = validateValues(moneySchema, { amount: "1234.567" });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.data.amount).toBe(1234.57);
+  });
+
+  it("拒绝负数", () => {
+    const result = validateValues(moneySchema, { amount: "-5" });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.errors.amount).toContain("不能为负数");
+  });
+
+  it("超出上限被拦下", () => {
+    const result = validateValues(moneySchema, { amount: "60000" });
+    expect(result.ok).toBe(false);
+  });
+
+  it("非数字被拦下", () => {
+    const result = validateValues(moneySchema, { amount: "abc" });
+    expect(result.ok).toBe(false);
+  });
+
+  it("必填为空时报错", () => {
+    const result = validateValues(moneySchema, {});
+    expect(result.ok).toBe(false);
+  });
+});
+
+describe("日期区间字段", () => {
+  const rangeSchema: FormSchema = {
+    title: "请假",
+    fields: [{ id: "range", type: "dateRange", label: "请假区间", required: true }],
+  };
+
+  it("接受合法区间", () => {
+    const result = validateValues(rangeSchema, { range: { start: "2026-12-01", end: "2026-12-05" } });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.data.range).toEqual({ start: "2026-12-01", end: "2026-12-05" });
+  });
+
+  it("只填一端会被拦下", () => {
+    const result = validateValues(rangeSchema, { range: { start: "2026-12-01", end: "" } });
+    expect(result.ok).toBe(false);
+  });
+
+  it("结束早于开始会被拦下", () => {
+    const result = validateValues(rangeSchema, { range: { start: "2026-12-05", end: "2026-12-01" } });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.errors.range).toContain("不能早于");
+  });
+
+  it("同一天的区间是合法的", () => {
+    const result = validateValues(rangeSchema, { range: { start: "2026-12-05", end: "2026-12-05" } });
+    expect(result.ok).toBe(true);
+  });
+});
+
+describe("展示格式化", () => {
+  it("金额带千分位与单位", () => {
+    expect(formatMoney(1234.5)).toBe("1,234.50 元");
+    expect(formatMoney("88", "元", 0)).toBe("88 元");
+  });
+
+  it("非数字金额显示占位符", () => {
+    expect(formatMoney("abc")).toBe("—");
+  });
+
+  it("日期区间拼接", () => {
+    expect(formatDateRange({ start: "2026-12-01", end: "2026-12-05" })).toBe("2026-12-01 至 2026-12-05");
+    expect(formatDateRange(null)).toBe("—");
   });
 });
