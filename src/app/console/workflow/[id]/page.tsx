@@ -123,6 +123,20 @@ async function InstanceDetail({ id }: { id: string }) {
     if (parsed?.success) schemaFields = parsed.data.fields;
   }
 
+  // 人员字段存的是用户 id，展示前换成姓名
+  const userFieldIds = schemaFields.filter((field) => field.type === "user").map((field) => field.id);
+  const pickedUserIds = userFieldIds
+    .map((id) => formData[id])
+    .filter((value): value is string => typeof value === "string" && value.length > 0);
+  const userNames = new Map<string, string>();
+  if (pickedUserIds.length > 0) {
+    const users = await prisma.user.findMany({
+      where: { id: { in: pickedUserIds } },
+      select: { id: true, name: true },
+    });
+    for (const user of users) userNames.set(user.id, user.name);
+  }
+
   // 按表单定义的字段顺序展示，未能匹配的字段排在最后
   const keys = Object.keys(formData);
   const orderedKeys = [
@@ -151,6 +165,9 @@ async function InstanceDetail({ id }: { id: string }) {
           ))}
         </span>
       );
+    }
+    if (field?.type === "user") {
+      return userNames.get(String(value)) ?? "—";
     }
     if (field?.type === "money") {
       return formatMoney(value, field.currency ?? "元", field.precision ?? 2);

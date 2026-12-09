@@ -37,6 +37,19 @@ async function ServiceForm({ code }: { code: string }) {
     );
   }
 
+  // 只有表单里真的用到人员字段时才查用户，避免每次办事都多一次查询
+  const needsUsers = parsed.data.fields.some((field) => field.type === "user");
+  const userOptions = needsUsers
+    ? (
+        await prisma.user.findMany({
+          where: { tenantId: session.tenant.id, status: "ACTIVE" },
+          orderBy: { name: "asc" },
+          take: 200,
+          select: { id: true, name: true, department: { select: { name: true } } },
+        })
+      ).map((user) => ({ id: user.id, name: user.name, department: user.department?.name ?? null }))
+    : undefined;
+
   const action = startServiceAction.bind(null, code);
 
   return (
@@ -53,7 +66,12 @@ async function ServiceForm({ code }: { code: string }) {
         <p className="mt-1 text-sm text-muted">{service.description}</p>
       </div>
 
-      <FormRenderer schema={parsed.data} action={action} successHref="/console/hall/mine" />
+      <FormRenderer
+        schema={parsed.data}
+        action={action}
+        successHref="/console/hall/mine"
+        userOptions={userOptions}
+      />
     </div>
   );
 }

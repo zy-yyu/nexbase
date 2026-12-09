@@ -13,6 +13,7 @@ export const FIELD_TYPES = [
   "switch",
   "money",
   "dateRange",
+  "user",
   "file",
   "divider",
 ] as const;
@@ -182,6 +183,16 @@ export function validateValues(schema: FormSchema, raw: FormValues): ValidationR
         continue;
       }
       data[field.id] = { start, end };
+      continue;
+    }
+
+    if (field.type === "user") {
+      const userId = String(value).trim();
+      if (!/^[A-Za-z0-9_-]{6,40}$/.test(userId)) {
+        errors[field.id] = `请选择有效的${field.label}`;
+        continue;
+      }
+      data[field.id] = userId;
       continue;
     }
 

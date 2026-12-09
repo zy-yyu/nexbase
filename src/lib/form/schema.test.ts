@@ -219,3 +219,26 @@ describe("展示格式化", () => {
     expect(formatDateRange(null)).toBe("—");
   });
 });
+
+describe("人员选择字段", () => {
+  const userSchema: FormSchema = {
+    title: "指派",
+    fields: [{ id: "mentor", type: "user", label: "指导教师", required: true }],
+  };
+
+  it("接受合法用户 id", () => {
+    const result = validateValues(userSchema, { mentor: "cmxa2zbcd000kdk8j9aysdc0b" });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.data.mentor).toBe("cmxa2zbcd000kdk8j9aysdc0b");
+  });
+
+  it("非法格式的 id 被拦下", () => {
+    const result = validateValues(userSchema, { mentor: "abc" });
+    expect(result.ok).toBe(false);
+  });
+
+  it("必填时不能为空", () => {
+    const result = validateValues(userSchema, {});
+    expect(result.ok).toBe(false);
+  });
+});
