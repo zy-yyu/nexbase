@@ -114,6 +114,10 @@ jobs:
       - name: 端到端冒烟测试
         run: node scripts/e2e-smoke.mjs http://127.0.0.1:3000
 
+      # 逐个访问控制台页面：新增页面忘了建、守卫写错、渲染报错都会在这里暴露
+      - name: 全站路由巡检
+        run: node scripts/e2e-route-sweep.mjs http://127.0.0.1:3000
+
       - name: 失败时输出服务日志
         if: failure()
         run: tail -100 /tmp/server.log
