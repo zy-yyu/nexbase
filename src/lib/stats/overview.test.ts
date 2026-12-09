@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { averageApprovalHours, growthRate, summarizeDaily, topN } from "./overview";
+import { averageApprovalHours, formatDuration, growthRate, summarizeDaily, topN } from "./overview";
 
 describe("summarizeDaily", () => {
   const now = new Date("2026-12-09T10:00:00Z");
@@ -65,5 +65,23 @@ describe("growthRate", () => {
   it("正常计算环比", () => {
     expect(growthRate(15, 10)).toBe(50);
     expect(growthRate(5, 10)).toBe(-50);
+  });
+});
+
+describe("formatDuration", () => {
+  it("没有数据时显示占位符", () => {
+    expect(formatDuration(null)).toBe("—");
+  });
+
+  it("不足一分钟单独提示，不显示 0.0 小时", () => {
+    expect(formatDuration(0.002)).toBe("不到 1 分钟");
+  });
+
+  it("不足一小时按分钟显示", () => {
+    expect(formatDuration(0.5)).toBe("30 分钟");
+  });
+
+  it("一天以上按天显示", () => {
+    expect(formatDuration(72)).toBe("3.0 天");
   });
 });
