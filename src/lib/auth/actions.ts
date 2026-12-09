@@ -34,7 +34,7 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
 
   const { email, password, tenant } = parsed.data;
 
-  const { ip } = await getRequestContext();
+  const { ip, userAgent } = await getRequestContext();
 
   // 先按 IP 拦一道：账号锁定拦不住「换账号撞库」
   const ipState = await checkIpLimit(ip);
@@ -97,7 +97,11 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   }
 
   await recordLoginAttempt({ ip, email, success: true });
-  await createSession(candidate.id, candidate.tenantId);
+  // 记录设备信息：账号安全页要能显示「在哪台设备登录的」
+  await createSession(candidate.id, candidate.tenantId, {
+    ip: ip ?? undefined,
+    userAgent: userAgent ?? undefined,
+  });
   await prisma.user.update({
     where: { id: candidate.id },
     data: { lastLoginAt: new Date() },
