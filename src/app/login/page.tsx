@@ -46,7 +46,11 @@ export default function LoginPage() {
 
           <LoginForm />
 
-          <p className="text-center text-xs text-muted">
+          <p className="flex items-center justify-center gap-3 text-center text-xs text-muted">
+            <Link href="/forgot-password" className="hover:text-foreground">
+              忘记密码
+            </Link>
+            <span className="text-line">|</span>
             <Link href="/" className="hover:text-foreground">
               返回官网
             </Link>
