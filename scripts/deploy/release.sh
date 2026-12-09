@@ -44,11 +44,31 @@ for src in "${SOURCES[@]}"; do
 done
 
 if [ "$PULLED" -eq 0 ]; then
-  echo "=== 所有镜像源不可用，回退为服务器本地构建 ==="
-  if [ "${FREE_MB}" -lt 400 ]; then
-    echo "内存不足（${FREE_MB}MB），拒绝构建以免拖死服务器"
+  # 2026-12-09 事故：在应用运行时于生产机构建，2C2G 内存被占满导致整机卡死，
+  # 站点失联约 30 分钟。因此默认不再自动本地构建。
+  if [ "${ALLOW_LOCAL_BUILD:-0}" != "1" ]; then
+    echo "所有镜像源拉取失败，停止部署。"
+    echo ""
+    echo "出于安全考虑，本脚本不再自动在生产机构建镜像——"
+    echo "构建与应用抢内存曾导致整机卡死、站点失联。"
+    echo ""
+    echo "正确做法：等 CI 构建完成，或把镜像推到 ACR 后重跑本脚本。"
+    echo "确实需要在服务器构建时，先停应用再显式授权："
+    echo "  docker compose stop app && ALLOW_LOCAL_BUILD=1 bash release.sh"
     exit 1
   fi
+
+  echo "=== 本地构建（已显式授权）==="
+  docker compose stop app || true
+  sleep 3
+  FREE_MB=$(free -m | awk '/^Mem:/ {print $7}')
+  echo "停应用后可用内存 ${FREE_MB}MB"
+  if [ "${FREE_MB}" -lt 600 ]; then
+    echo "内存仍不足（${FREE_MB}MB < 600MB），拒绝构建，恢复服务"
+    docker compose up -d
+    exit 1
+  fi
+  docker image prune -f >/dev/null 2>&1 || true
   docker compose build
 fi
 
