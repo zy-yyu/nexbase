@@ -201,9 +201,17 @@ async function InstanceDetail({ id }: { id: string }) {
               {instance.definitionVersion}
             </p>
           </div>
-          <span className="rounded-full bg-surface px-3 py-1 text-xs text-muted">
-            {STATUS_LABEL[instance.status] ?? instance.status}
-          </span>
+          <div className="flex items-center gap-3">
+            <Link
+              href={`/console/workflow/${instance.id}/print`}
+              className="rounded-lg border border-line px-3 py-1.5 text-xs text-muted transition-colors hover:bg-surface hover:text-foreground"
+            >
+              打印
+            </Link>
+            <span className="rounded-full bg-surface px-3 py-1 text-xs text-muted">
+              {STATUS_LABEL[instance.status] ?? instance.status}
+            </span>
+          </div>
         </div>
 
         {Object.keys(formData).length > 0 ? (
