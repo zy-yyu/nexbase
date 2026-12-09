@@ -5,6 +5,7 @@ import { requireSession } from "@/lib/auth/session";
 import { SiteLogo } from "@/components/site/site-logo";
 import { NavLink } from "./nav-link";
 import { NotificationBell } from "./notification-bell";
+import { MobileNav } from "./mobile-nav";
 
 export async function ConsoleShell({ children }: { children: React.ReactNode }) {
   const session = await requireSession();
@@ -35,10 +36,13 @@ export async function ConsoleShell({ children }: { children: React.ReactNode }) 
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-16 items-center justify-between border-b border-line bg-background px-6">
-          <div className="min-w-0">
-            <p className="truncate text-sm font-medium">{session.user.name}</p>
-            <p className="truncate text-xs text-muted">{session.tenant.name}</p>
+        <header className="flex h-16 items-center justify-between gap-3 border-b border-line bg-background px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <MobileNav items={navItems} tenantName={session.tenant.name} />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium">{session.user.name}</p>
+              <p className="truncate text-xs text-muted">{session.tenant.name}</p>
+            </div>
           </div>
           <div className="flex items-center gap-4">
             <Suspense fallback={<span className="h-8 w-8" />}>
