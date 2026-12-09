@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/db";
 import { searchKnowledge, type RetrievedChunk } from "./retrieval";
+import { buildProgressAnswer, detectProgressIntent } from "./progress";
+import { workflowSchemaSchema } from "@/lib/workflow/schema";
 
 export type Citation = {
   documentTitle: string;
@@ -57,7 +59,50 @@ async function callLLM(question: string, chunks: RetrievedChunk[]): Promise<stri
   }
 }
 
-export async function answerQuestion(tenantId: string, question: string): Promise<AnswerResult> {
+export async function answerQuestion(
+  tenantId: string,
+  question: string,
+  options?: { userId?: string },
+): Promise<AnswerResult> {
+  // 「我的申请到哪了」这类问题不该去知识库里捞，直接查本人的申请记录
+  if (options?.userId && detectProgressIntent(question)) {
+    const instances = await prisma.workflowInstance.findMany({
+      where: { tenantId, initiatorId: options.userId },
+      orderBy: { startedAt: "desc" },
+      take: 5,
+      select: {
+        status: true,
+        startedAt: true,
+        currentNodeId: true,
+        schemaSnapshot: true,
+        definition: { select: { name: true } },
+      },
+    });
+
+    const items = instances.map((instance) => {
+      let currentNodeName: string | null = null;
+      if (instance.currentNodeId) {
+        const parsed = workflowSchemaSchema.safeParse(instance.schemaSnapshot);
+        if (parsed.success) {
+          currentNodeName =
+            parsed.data.nodes.find((node) => node.id === instance.currentNodeId)?.name ?? null;
+        }
+      }
+      return {
+        title: instance.definition.name,
+        status: instance.status as "RUNNING" | "APPROVED" | "REJECTED" | "CANCELED",
+        startedAt: instance.startedAt,
+        currentNodeName,
+      };
+    });
+
+    return { mode: "extractive", answer: buildProgressAnswer(items), citations: [] };
+  }
+
+  return answerFromKnowledge(tenantId, question);
+}
+
+async function answerFromKnowledge(tenantId: string, question: string): Promise<AnswerResult> {
   const retrieved = await searchKnowledge(tenantId, question);
 
   if (retrieved.length === 0) {

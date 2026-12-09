@@ -13,6 +13,6 @@ export async function askAction(question: string): Promise<AskResult> {
   if (trimmed.length < 2) return { ok: false, error: "请输入更完整的问题" };
   if (trimmed.length > 200) return { ok: false, error: "问题过长，请精简到 200 字以内" };
 
-  const data = await answerQuestion(session.tenant.id, trimmed);
+  const data = await answerQuestion(session.tenant.id, trimmed, { userId: session.user.id });
   return { ok: true, data };
 }
