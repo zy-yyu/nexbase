@@ -51,3 +51,19 @@ body {
   background-size: 72px 72px;
   mask-image: radial-gradient(75% 60% at 50% 20%, #000 25%, transparent 78%);
 }
+
+/* 键盘导航时的焦点可见性：鼠标点击不显示，Tab 切换必须看得见 */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

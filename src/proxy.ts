@@ -1,8 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE } from "@/lib/auth/constants";
 
-// 这里只做乐观检查：Cookie 不存在就直接跳登录。
-// 真正的会话校验在服务端组件里完成，避免 Proxy 承担鉴权职责。
+/**
+ * 1) 乐观鉴权：Cookie 不存在直接跳登录（真正的会话校验在服务端组件里）
+ * 2) 给每个请求打上请求 ID，日志与错误页可以用它串起来
+ */
 export default function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const hasSessionCookie = request.cookies.has(SESSION_COOKIE);
@@ -21,9 +23,16 @@ export default function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  return NextResponse.next();
+  const requestId = request.headers.get("x-request-id") ?? crypto.randomUUID();
+  const headers = new Headers(request.headers);
+  headers.set("x-request-id", requestId);
+
+  const response = NextResponse.next({ request: { headers } });
+  response.headers.set("x-request-id", requestId);
+  return response;
 }
 
 export const config = {
-  matcher: ["/console/:path*", "/login"],
+  // 排除静态资源，避免给每个文件请求都加头
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|webp|ico|css|js)$).*)"],
 };

@@ -13,6 +13,13 @@ export async function ConsoleShell({ children }: { children: React.ReactNode }) 
 
   return (
     <div className="flex min-h-screen bg-surface">
+      {/* 键盘用户第一下 Tab 就能跳过侧边栏直达内容 */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-brand focus:px-4 focus:py-2 focus:text-sm focus:text-white"
+      >
+        跳到主要内容
+      </a>
       <aside className="hidden w-60 shrink-0 flex-col border-r border-line bg-background lg:flex">
         <div className="flex h-16 items-center border-b border-line px-5">
           <SiteLogo />
@@ -50,7 +57,9 @@ export async function ConsoleShell({ children }: { children: React.ReactNode }) 
             </form>
           </div>
         </header>
-        <main className="flex-1 p-6">{children}</main>
+        <main id="main-content" className="flex-1 p-6">
+        {children}
+      </main>
       </div>
     </div>
   );
