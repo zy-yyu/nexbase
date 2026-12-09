@@ -12,6 +12,16 @@ export async function ConsoleShell({ children }: { children: React.ReactNode }) 
   const granted = new Set(session.permissions);
   const navItems = CONSOLE_NAV.filter((item) => granted.has(item.code));
 
+  // 跨租户管理只对平台管理员开放，不占用租户内的权限码
+  if (session.roles.some((role) => role.code === "platform_admin")) {
+    navItems.push({
+      code: "platform",
+      label: "租户管理",
+      href: "/console/platform/tenants",
+      ready: true,
+    });
+  }
+
   return (
     <div className="flex min-h-screen bg-surface">
       {/* 键盘用户第一下 Tab 就能跳过侧边栏直达内容 */}

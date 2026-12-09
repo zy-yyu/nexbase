@@ -25,6 +25,8 @@ export type AuditAction =
   | "SESSION_REVOKE"
   | "CONFIG_IMPORT"
   | "DICTIONARY_SAVE"
+  | "TENANT_CREATE"
+  | "TENANT_TOGGLE"
   | "WORKFLOW_CANCEL"
   | "WORKFLOW_TRANSFER"
   | "WORKFLOW_APPROVE"
@@ -88,6 +90,8 @@ export const AUDIT_LABELS: Record<AuditAction, string> = {
   SESSION_REVOKE: "下线会话",
   CONFIG_IMPORT: "导入配置包",
   DICTIONARY_SAVE: "维护数据字典",
+  TENANT_CREATE: "创建租户",
+  TENANT_TOGGLE: "启停租户",
   WORKFLOW_CANCEL: "撤回申请",
   WORKFLOW_TRANSFER: "转办待办",
   WORKFLOW_APPROVE: "审批同意",
