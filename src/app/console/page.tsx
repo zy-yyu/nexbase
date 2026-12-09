@@ -4,7 +4,8 @@ import { Suspense } from "react";
 import { prisma } from "@/lib/db";
 import { requireSession } from "@/lib/auth/session";
 import { scopedUserIds } from "@/lib/auth/scope";
-import { averageApprovalHours, formatDuration, growthRate, summarizeDaily, topN } from "@/lib/stats/overview";
+import { Prisma } from "@/generated/prisma/client";
+import { buildDailySeries, formatDuration, growthRate } from "@/lib/stats/overview";
 
 export const metadata: Metadata = {
   title: "工作台",
@@ -121,54 +122,79 @@ async function Dashboard() {
   const allowed = await scopedUserIds(session);
   const scopeWhere = allowed ? { initiatorId: { in: allowed } } : {};
 
-  const [recent, monthCount, prevMonthCount, myPending, doneTasks] = await Promise.all([
-    prisma.workflowInstance.findMany({
-      where: { tenantId, startedAt: { gte: windowStart }, ...scopeWhere },
-      select: {
-        startedAt: true,
-        status: true,
-        definition: { select: { name: true } },
-        initiator: { select: { department: { select: { name: true } } } },
-      },
-    }),
-    prisma.workflowInstance.count({
-      where: { tenantId, startedAt: { gte: monthStart }, ...scopeWhere },
-    }),
-    prisma.workflowInstance.count({
-      where: { tenantId, startedAt: { gte: prevMonthStart, lt: monthStart }, ...scopeWhere },
-    }),
-    prisma.workflowTask.count({ where: { tenantId, assigneeId: session.user.id, status: "PENDING" } }),
-    prisma.workflowTask.findMany({
-      where: {
-        tenantId,
-        status: { in: ["APPROVED", "REJECTED"] },
-        completedAt: { gte: new Date(now.getTime() - 30 * DAY_MS) },
-      },
-      select: { createdAt: true, completedAt: true },
-    }),
-  ]);
+  // 聚合在数据库里做：早期版本把 14 天的实例全拉回来再在 JS 里分组，
+  // 数据量一大（2 万流程）就要传上千行对象，页面 p95 直接翻倍。
+  const scopeSql = allowed ? Prisma.sql`AND initiator_id = ANY(${allowed})` : Prisma.empty;
 
-  const daily = summarizeDaily(recent.map((item) => item.startedAt), 14, now);
+  const [dailyRows, statusRows, workflowRows, deptRows, monthCount, prevMonthCount, myPending, avgRow] =
+    await Promise.all([
+      prisma.$queryRaw<{ day: Date; count: bigint }[]>`
+        SELECT date_trunc('day', started_at) AS day, count(*) AS count
+        FROM workflow_instances
+        WHERE tenant_id = ${tenantId} AND started_at >= ${windowStart} ${scopeSql}
+        GROUP BY 1 ORDER BY 1
+      `,
+      prisma.$queryRaw<{ status: string; count: bigint }[]>`
+        SELECT status::text AS status, count(*) AS count
+        FROM workflow_instances
+        WHERE tenant_id = ${tenantId} AND started_at >= ${windowStart} ${scopeSql}
+        GROUP BY 1
+      `,
+      prisma.$queryRaw<{ name: string; count: bigint }[]>`
+        SELECT d.name AS name, count(*) AS count
+        FROM workflow_instances i
+        JOIN workflow_definitions d ON d.id = i.definition_id
+        WHERE i.tenant_id = ${tenantId} AND i.started_at >= ${windowStart}
+          ${allowed ? Prisma.sql`AND i.initiator_id = ANY(${allowed})` : Prisma.empty}
+        GROUP BY 1 ORDER BY count DESC, name ASC LIMIT 5
+      `,
+      prisma.$queryRaw<{ name: string; count: bigint }[]>`
+        SELECT COALESCE(dept.name, '未分配部门') AS name, count(*) AS count
+        FROM workflow_instances i
+        JOIN users u ON u.id = i.initiator_id
+        LEFT JOIN departments dept ON dept.id = u.department_id
+        WHERE i.tenant_id = ${tenantId} AND i.started_at >= ${windowStart}
+          ${allowed ? Prisma.sql`AND i.initiator_id = ANY(${allowed})` : Prisma.empty}
+        GROUP BY 1 ORDER BY count DESC, name ASC LIMIT 5
+      `,
+      prisma.workflowInstance.count({
+        where: { tenantId, startedAt: { gte: monthStart }, ...scopeWhere },
+      }),
+      prisma.workflowInstance.count({
+        where: { tenantId, startedAt: { gte: prevMonthStart, lt: monthStart }, ...scopeWhere },
+      }),
+      prisma.workflowTask.count({ where: { tenantId, assigneeId: session.user.id, status: "PENDING" } }),
+      // 平均时长同样交给数据库算，避免把上千行任务传回应用层
+      prisma.$queryRaw<{ avg_hours: number | null }[]>`
+        SELECT avg(extract(epoch FROM (completed_at - created_at)) / 3600) AS avg_hours
+        FROM workflow_tasks
+        WHERE tenant_id = ${tenantId}
+          AND status IN ('APPROVED', 'REJECTED')
+          AND completed_at >= ${new Date(now.getTime() - 30 * DAY_MS)}
+      `,
+    ]);
+
+  const daily = buildDailySeries(
+    dailyRows.map((row) => ({ day: row.day, count: Number(row.count) })),
+    14,
+    now,
+  );
   const recentTotal = daily.reduce((sum, point) => sum + point.count, 0);
-  const avgHours = averageApprovalHours(doneTasks);
+  const avgHoursRaw = avgRow[0]?.avg_hours;
+  const avgHours = avgHoursRaw === null || avgHoursRaw === undefined ? null : Number(avgHoursRaw);
   const growth = growthRate(monthCount, prevMonthCount);
 
-  const statusCounts = recent.reduce<Record<string, number>>((acc, item) => {
-    acc[item.status] = (acc[item.status] ?? 0) + 1;
-    return acc;
-  }, {});
-
-  const workflowCounts = new Map<string, number>();
-  const departmentCounts = new Map<string, number>();
-  for (const item of recent) {
-    const name = item.definition.name;
-    workflowCounts.set(name, (workflowCounts.get(name) ?? 0) + 1);
-
-    const dept = item.initiator.department?.name ?? "未分配部门";
-    departmentCounts.set(dept, (departmentCounts.get(dept) ?? 0) + 1);
+  const statusCounts: Record<string, number> = {};
+  let statusTotal = 0;
+  for (const row of statusRows) {
+    const count = Number(row.count);
+    statusCounts[row.status] = count;
+    statusTotal += count;
   }
+  statusTotal = Math.max(statusTotal, 1);
 
-  const statusTotal = Math.max(recent.length, 1);
+  const workflowTop = workflowRows.map((row) => ({ name: row.name, count: Number(row.count) }));
+  const departmentTop = deptRows.map((row) => ({ name: row.name, count: Number(row.count) }));
 
   return (
     <div className="space-y-6">
@@ -249,8 +275,8 @@ async function Dashboard() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <RankList title="流程使用 Top 5" rows={topN(workflowCounts, 5)} empty="近 14 天还没有发起过申请" />
-        <RankList title="部门申请量 Top 5" rows={topN(departmentCounts, 5)} empty="近 14 天还没有发起过申请" />
+        <RankList title="流程使用 Top 5" rows={workflowTop} empty="近 14 天还没有发起过申请" />
+        <RankList title="部门申请量 Top 5" rows={departmentTop} empty="近 14 天还没有发起过申请" />
       </div>
 
       <div className="rounded-xl border border-line bg-background p-5">
