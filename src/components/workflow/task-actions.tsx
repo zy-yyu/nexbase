@@ -9,8 +9,12 @@ import {
   type TransferCandidate,
 } from "@/app/console/workflow/actions";
 
-/** 审批常用语：点一下填进意见框，仍可继续编辑 */
-const QUICK_COMMENTS = ["同意", "材料齐全，同意", "请补充材料", "不符合要求，驳回"];
+/**
+ * 审批常用语：点一下填进意见框，仍可继续编辑。
+ * 注意别和操作按钮同名——「同意」这种字眼同时出现在按钮和常用语里，
+ * 用户会犹豫该点哪个，自动化测试也会点错。
+ */
+const QUICK_COMMENTS = ["材料齐全，同意", "符合要求，同意", "请补充材料", "不符合要求，驳回"];
 
 export function TaskActions({
   taskId,

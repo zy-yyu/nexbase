@@ -88,7 +88,8 @@ try {
   await teacher.goto(base + "/console/workflow", { waitUntil: "domcontentloaded" });
   await teacher.waitForTimeout(1200);
   const pendingBefore = await teacher.locator("article").count();
-  const approveBtn = teacher.locator("button:has-text('同意')").first();
+  // 用精确文本匹配：审批常用语里也含「同意」二字，子串匹配会点到常用语上
+  const approveBtn = teacher.locator('button:text-is("同意")').first();
   if ((await approveBtn.count()) > 0) {
     teacher.once("dialog", (d) => d.accept());
     await approveBtn.click();
