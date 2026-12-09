@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth/session";
 import { formSchemaSchema, validateValues } from "@/lib/form/schema";
+import { matchesAccept } from "@/lib/form/accept";
 import { startInstance } from "@/lib/workflow/engine";
 
 export type StartServiceResult =
@@ -36,6 +37,42 @@ export async function startServiceAction(
 
   const validation = validateValues(parsed.data, values);
   if (!validation.ok) return { ok: false, errors: validation.errors };
+
+  // 附件字段：确认附件属于本人，且符合字段允许的类型
+  const fileFields = parsed.data.fields.filter((field) => field.type === "file");
+  if (fileFields.length > 0) {
+    const idsByField = new Map<string, string[]>();
+    for (const field of fileFields) {
+      const raw = validation.data[field.id];
+      const list = (Array.isArray(raw) ? raw : raw ? [raw] : []).map(String).filter(Boolean);
+      if (list.length > 0) idsByField.set(field.id, list);
+    }
+
+    const allIds = [...new Set([...idsByField.values()].flat())];
+    if (allIds.length > 0) {
+      const rows = await prisma.attachment.findMany({
+        where: { id: { in: allIds }, tenantId: session.tenant.id },
+        select: { id: true, mimeType: true, uploaderId: true },
+      });
+      const byId = new Map(rows.map((row) => [row.id, row]));
+
+      for (const [fieldId, ids] of idsByField) {
+        const field = fileFields.find((item) => item.id === fieldId);
+        for (const id of ids) {
+          const row = byId.get(id);
+          if (!row || row.uploaderId !== session.user.id) {
+            return { ok: false, errors: { [fieldId]: "附件无效，请重新上传" } };
+          }
+          if (!matchesAccept(row.mimeType, field?.accept)) {
+            return {
+              ok: false,
+              errors: { [fieldId]: `${field?.label ?? "附件"}不支持该文件类型` },
+            };
+          }
+        }
+      }
+    }
+  }
 
   // 人员字段：校验选的确实是本租户的在职成员，防止伪造 id 指向别处
   const userFieldIds = parsed.data.fields.filter((field) => field.type === "user").map((field) => field.id);

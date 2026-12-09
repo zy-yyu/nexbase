@@ -318,15 +318,43 @@ export function FormDesigner({ initial }: { initial?: DesignerInitial }) {
                     半宽
                   </label>
                   {current.type === "file" ? (
-                    <label className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={current.multiple ?? false}
-                        onChange={(e) => patchField(selected as number, { multiple: e.target.checked })}
-                        className="size-4 accent-[color:var(--brand)]"
-                      />
-                      允许多个附件
-                    </label>
+                    <>
+                      <label className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={current.multiple ?? false}
+                          onChange={(e) => patchField(selected as number, { multiple: e.target.checked })}
+                          className="size-4 accent-[color:var(--brand)]"
+                        />
+                        允许多个附件
+                      </label>
+                      <div className="col-span-full">
+                        <p className="text-xs text-muted">允许的附件类型（不选则不限）</p>
+                        <div className="mt-1 flex flex-wrap gap-3">
+                          {(["image", "pdf", "office", "archive"] as const).map((kind) => {
+                            const checked = (current.accept ?? []).includes(kind);
+                            return (
+                              <label key={kind} className="flex items-center gap-1.5 text-xs text-muted">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={(e) => {
+                                    const next = new Set(current.accept ?? []);
+                                    if (e.target.checked) next.add(kind);
+                                    else next.delete(kind);
+                                    patchField(selected as number, {
+                                      accept: next.size > 0 ? [...next] : undefined,
+                                    });
+                                  }}
+                                  className="size-4 accent-[color:var(--brand)]"
+                                />
+                                {({ image: "图片", pdf: "PDF", office: "Office", archive: "压缩包" } as const)[kind]}
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </>
                   ) : null}
                 </div>
 

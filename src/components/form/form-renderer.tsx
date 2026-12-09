@@ -10,6 +10,7 @@ import {
   type FormValues,
 } from "@/lib/form/schema";
 import { FileUpload } from "@/components/upload/file-upload";
+import { acceptAttribute, acceptLabel } from "@/lib/form/accept";
 import { MultiFileUpload } from "@/components/upload/multi-file-upload";
 
 export type SubmitResult = {
@@ -94,19 +95,29 @@ export function FormRenderer({
     };
 
     switch (field.type) {
-      case "file":
-        if (field.multiple) {
-          const ids = Array.isArray(values[field.id])
-            ? (values[field.id] as unknown[]).map(String)
-            : [];
-          return <MultiFileUpload value={ids} onChange={(next) => update(field.id, next)} />;
-        }
+      case "file": {
+        const acceptAttr = acceptAttribute(field.accept);
+        const hint = acceptLabel(field.accept);
+
         return (
-          <FileUpload
-            value={typeof values[field.id] === "string" && values[field.id] ? String(values[field.id]) : null}
-            onChange={(id) => update(field.id, id ?? "")}
-          />
+          <div className="space-y-1">
+            {field.multiple ? (
+              <MultiFileUpload
+                value={Array.isArray(values[field.id]) ? (values[field.id] as unknown[]).map(String) : []}
+                onChange={(next) => update(field.id, next)}
+                accept={acceptAttr}
+              />
+            ) : (
+              <FileUpload
+                value={typeof values[field.id] === "string" && values[field.id] ? String(values[field.id]) : null}
+                onChange={(id) => update(field.id, id ?? "")}
+                accept={acceptAttr}
+              />
+            )}
+            {hint ? <p className="text-xs text-muted">仅支持：{hint}</p> : null}
+          </div>
         );
+      }
       case "textarea":
         return (
           <textarea

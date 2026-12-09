@@ -59,6 +59,8 @@ const fieldSchema = z.object({
   rows: z.number().int().positive().optional(),
   /** 仅 file 字段使用：允许上传多个附件 */
   multiple: z.boolean().optional(),
+  /** 仅 file 字段使用：允许的附件类型分组 */
+  accept: z.array(z.enum(["image", "pdf", "office", "archive"])).optional(),
   /** 仅 money 字段使用：币种符号与小数位 */
   currency: z.string().max(8).optional(),
   precision: z.number().int().min(0).max(4).optional(),
