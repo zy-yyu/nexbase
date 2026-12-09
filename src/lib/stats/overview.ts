@@ -25,6 +25,34 @@ export function summarizeDaily(
   return points;
 }
 
+/**
+ * 由数据库聚合结果构造按天序列（补齐没有数据的日期）。
+ * 与 summarizeDaily 的区别：输入已经是「每天一条」，不需要原始时间点。
+ */
+export function buildDailySeries(
+  rows: { day: Date; count: number }[],
+  days: number,
+  now: Date,
+): DailyPoint[] {
+  const buckets = new Map<string, number>();
+  for (const row of rows) {
+    const key = row.day.toISOString().slice(0, 10);
+    buckets.set(key, (buckets.get(key) ?? 0) + row.count);
+  }
+
+  const points: DailyPoint[] = [];
+  for (let offset = days - 1; offset >= 0; offset -= 1) {
+    const day = new Date(now.getTime() - offset * 24 * 60 * 60 * 1000);
+    const key = day.toISOString().slice(0, 10);
+    points.push({
+      date: key,
+      label: `${day.getUTCMonth() + 1}/${day.getUTCDate()}`,
+      count: buckets.get(key) ?? 0,
+    });
+  }
+  return points;
+}
+
 /** 平均审批耗时（小时），没有样本时返回 null */
 export function averageApprovalHours(
   tasks: { createdAt: Date; completedAt: Date | null }[],

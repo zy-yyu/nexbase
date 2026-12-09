@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { averageApprovalHours, formatDuration, growthRate, summarizeDaily, topN } from "./overview";
+import { averageApprovalHours, buildDailySeries, formatDuration, growthRate, summarizeDaily, topN } from "./overview";
 
 describe("summarizeDaily", () => {
   const now = new Date("2026-12-09T10:00:00Z");
@@ -83,5 +83,37 @@ describe("formatDuration", () => {
 
   it("一天以上按天显示", () => {
     expect(formatDuration(72)).toBe("3.0 天");
+  });
+});
+describe("buildDailySeries", () => {
+  const now = new Date("2026-12-09T10:00:00Z");
+
+  it("补齐没有数据的日期", () => {
+    const points = buildDailySeries([], 3, now);
+    expect(points.map((point) => point.count)).toEqual([0, 0, 0]);
+  });
+
+  it("把聚合结果放到对应日期", () => {
+    const points = buildDailySeries(
+      [
+        { day: new Date("2026-12-08T00:00:00Z"), count: 5 },
+        { day: new Date("2026-12-09T00:00:00Z"), count: 2 },
+      ],
+      3,
+      now,
+    );
+    expect(points.map((point) => point.count)).toEqual([0, 5, 2]);
+  });
+
+  it("同一天多行会累加", () => {
+    const points = buildDailySeries(
+      [
+        { day: new Date("2026-12-09T02:00:00Z"), count: 1 },
+        { day: new Date("2026-12-09T09:00:00Z"), count: 4 },
+      ],
+      1,
+      now,
+    );
+    expect(points[0].count).toBe(5);
   });
 });
