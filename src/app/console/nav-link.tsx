@@ -27,7 +27,7 @@ export function NavLink({ item }: { item: NavItem }) {
   }
 
   return (
-    <Link href={item.href} className={className}>
+    <Link href={item.href} className={className} aria-current={active ? "page" : undefined}>
       {item.label}
     </Link>
   );
