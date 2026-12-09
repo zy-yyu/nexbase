@@ -24,6 +24,7 @@ const TYPE_LABELS: Record<FieldType, string> = {
   switch: "开关",
   money: "金额",
   dateRange: "日期区间",
+  user: "人员选择",
   file: "附件",
   divider: "分隔线",
 };
@@ -47,7 +48,11 @@ function makeField(type: FieldType, index: number): FormField {
     type,
     label: TYPE_LABELS[type],
     width:
-      type === "textarea" || type === "divider" || type === "file" || type === "dateRange"
+      type === "textarea" ||
+      type === "divider" ||
+      type === "file" ||
+      type === "dateRange" ||
+      type === "user"
         ? "full"
         : "half",
   };

@@ -21,16 +21,21 @@ export type SubmitResult = {
 const inputClass =
   "w-full rounded-lg border border-line bg-white px-3.5 py-2.5 text-sm outline-none transition-colors focus:border-brand focus:ring-4 focus:ring-brand/10";
 
+export type UserOption = { id: string; name: string; department: string | null };
+
 export function FormRenderer({
   schema,
   action,
   preview = false,
   successHref,
+  userOptions,
 }: {
   schema: FormSchema;
   action: (values: FormValues) => Promise<SubmitResult>;
   preview?: boolean;
   successHref?: string;
+  /** 人员选择字段的候选范围（服务端按租户与数据范围给出） */
+  userOptions?: UserOption[];
 }) {
   const router = useRouter();
   const initialValues = useMemo(() => {
@@ -201,6 +206,23 @@ export function FormRenderer({
             onChange={(event) => update(field.id, event.target.value)}
           />
         );
+      case "user": {
+        const options = userOptions ?? [];
+        return (
+          <select
+            {...common}
+            value={String(values[field.id] ?? "")}
+            onChange={(event) => update(field.id, event.target.value)}
+          >
+            <option value="">请选择</option>
+            {options.map((user) => (
+              <option key={user.id} value={user.id}>
+                {user.name}（{user.department ?? "未分配部门"}）
+              </option>
+            ))}
+          </select>
+        );
+      }
       case "money": {
         const currency = field.currency ?? "元";
         return (

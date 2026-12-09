@@ -37,6 +37,23 @@ export async function startServiceAction(
   const validation = validateValues(parsed.data, values);
   if (!validation.ok) return { ok: false, errors: validation.errors };
 
+  // 人员字段：校验选的确实是本租户的在职成员，防止伪造 id 指向别处
+  const userFieldIds = parsed.data.fields.filter((field) => field.type === "user").map((field) => field.id);
+  if (userFieldIds.length > 0) {
+    const picked = userFieldIds
+      .map((id) => validation.data[id])
+      .filter((value): value is string => typeof value === "string" && value.length > 0);
+
+    if (picked.length > 0) {
+      const found = await prisma.user.count({
+        where: { id: { in: picked }, tenantId: session.tenant.id, status: "ACTIVE" },
+      });
+      if (found !== new Set(picked).size) {
+        return { ok: false, errors: { _form: "人员选择无效，请重新选择" } };
+      }
+    }
+  }
+
   const started = await startInstance({
     tenantId: session.tenant.id,
     definitionCode: service.workflowCode,
