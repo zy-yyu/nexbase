@@ -67,6 +67,12 @@ async function UserList({ filters }: { filters: Filters }) {
         description={`共 ${total} 个账号`}
         actions={
           <div className="flex items-center gap-2">
+            <a
+              href="/api/export/users"
+              className="rounded-lg border border-line px-4 py-2 text-sm text-muted transition-colors hover:bg-surface hover:text-foreground"
+            >
+              导出 CSV
+            </a>
             <Link
               href="/console/system/users/import"
               className="rounded-lg border border-line px-4 py-2 text-sm text-muted transition-colors hover:bg-surface hover:text-foreground"

@@ -62,7 +62,15 @@ async function AuditList({ action, q, days }: { action?: string; q?: string; day
     <div className="space-y-6">
       <PageHeader
         title="审计日志"
-        description="记录登录、账号与权限变更、事项与流程操作。最多展示最近 100 条。"
+        description="记录登录、账号与权限变更、事项与流程操作。最多展示最近 100 条，完整记录可导出。"
+        actions={
+          <a
+            href={`/api/export/audit?days=${days ?? "30"}`}
+            className="rounded-lg border border-line px-4 py-2 text-sm text-muted transition-colors hover:bg-surface hover:text-foreground"
+          >
+            导出 CSV
+          </a>
+        }
       />
 
       <form className="flex flex-wrap items-center gap-3" action="/console/system/audit">
