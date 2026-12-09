@@ -58,6 +58,7 @@ model Tenant {
   knowledgeDocuments  KnowledgeDocument[]
   attachments         Attachment[]
   notifications       Notification[]
+  dictionaries        Dictionary[]
 
   @@map("tenants")
 }
@@ -208,6 +209,38 @@ model LoginAttempt {
   @@index([ip, createdAt])
   @@index([createdAt])
   @@map("login_attempts")
+}
+
+// 数据字典：把「请假类型」「经费科目」这类选项集中管理，多个表单复用同一份
+model Dictionary {
+  id          String   @id @default(cuid())
+  tenantId    String   @map("tenant_id")
+  code        String
+  name        String
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  tenant Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  items  DictionaryItem[]
+
+  @@unique([tenantId, code])
+  @@map("dictionaries")
+}
+
+model DictionaryItem {
+  id           String  @id @default(cuid())
+  dictionaryId String  @map("dictionary_id")
+  label        String
+  value        String
+  sort         Int     @default(0)
+  enabled      Boolean @default(true)
+
+  dictionary Dictionary @relation(fields: [dictionaryId], references: [id], onDelete: Cascade)
+
+  @@unique([dictionaryId, value])
+  @@index([dictionaryId, sort])
+  @@map("dictionary_items")
 }
 
 // 通知偏好：按类型决定是否发站内信 / 邮件。没有记录时视为全部开启。

@@ -24,6 +24,7 @@ export type AuditAction =
   | "PASSWORD_RESET"
   | "SESSION_REVOKE"
   | "CONFIG_IMPORT"
+  | "DICTIONARY_SAVE"
   | "WORKFLOW_CANCEL"
   | "WORKFLOW_TRANSFER"
   | "WORKFLOW_APPROVE"
@@ -86,6 +87,7 @@ export const AUDIT_LABELS: Record<AuditAction, string> = {
   PASSWORD_RESET: "重置密码",
   SESSION_REVOKE: "下线会话",
   CONFIG_IMPORT: "导入配置包",
+  DICTIONARY_SAVE: "维护数据字典",
   WORKFLOW_CANCEL: "撤回申请",
   WORKFLOW_TRANSFER: "转办待办",
   WORKFLOW_APPROVE: "审批同意",

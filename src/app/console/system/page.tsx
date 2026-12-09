@@ -55,6 +55,13 @@ async function SystemOverview() {
       ready: true,
     },
     {
+      href: "/console/system/dictionaries",
+      title: "数据字典",
+      desc: "把请假类型、经费科目这类选项集中维护，多个表单复用同一份，改一处全生效。",
+      stat: "表单选项复用",
+      ready: true,
+    },
+    {
       href: "/console/system/import-config",
       title: "配置搬迁",
       desc: "导出整个租户的配置包，或把另一套环境的组织与流程导入进来。",

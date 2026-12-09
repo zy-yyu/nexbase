@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth/session";
 import { formSchemaSchema, validateValues } from "@/lib/form/schema";
 import { matchesAccept } from "@/lib/form/accept";
+import { collectDictionaryCodes, loadDictionaryOptions } from "@/lib/dictionary";
 import { startInstance } from "@/lib/workflow/engine";
 
 export type StartServiceResult =
@@ -37,6 +38,25 @@ export async function startServiceAction(
 
   const validation = validateValues(parsed.data, values);
   if (!validation.ok) return { ok: false, errors: validation.errors };
+
+  // 字典字段：值必须来自当前字典的启用项
+  const dictionaryFields = parsed.data.fields.filter((field) => field.dictionaryCode);
+  if (dictionaryFields.length > 0) {
+    const options = await loadDictionaryOptions(
+      session.tenant.id,
+      collectDictionaryCodes(dictionaryFields),
+    );
+
+    for (const field of dictionaryFields) {
+      const allowed = new Set((options[field.dictionaryCode ?? ""] ?? []).map((item) => item.value));
+      const raw = validation.data[field.id];
+      const picked = (Array.isArray(raw) ? raw : raw ? [raw] : []).map(String).filter(Boolean);
+      if (picked.length === 0) continue;
+      if (picked.some((value) => !allowed.has(value))) {
+        return { ok: false, errors: { [field.id]: `${field.label}的选项无效，请重新选择` } };
+      }
+    }
+  }
 
   // 附件字段：确认附件属于本人，且符合字段允许的类型
   const fileFields = parsed.data.fields.filter((field) => field.type === "file");

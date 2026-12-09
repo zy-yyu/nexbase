@@ -360,6 +360,25 @@ export function FormDesigner({ initial }: { initial?: DesignerInitial }) {
 
                 {OPTION_TYPES.includes(current.type) ? (
                   <label className="block text-xs text-muted">
+                    数据字典编码（可选）
+                    <input
+                      value={current.dictionaryCode ?? ""}
+                      onChange={(e) =>
+                        patchField(selected as number, {
+                          dictionaryCode: e.target.value.trim() || undefined,
+                        })
+                      }
+                      placeholder="留空则用下面的固定选项"
+                      className={`${inputClass} mt-1 font-mono`}
+                    />
+                    <span className="mt-1 block">
+                      填了字典编码后，选项从「系统管理 → 数据字典」读取，下面填的内容会被忽略。
+                    </span>
+                  </label>
+                ) : null}
+
+                {OPTION_TYPES.includes(current.type) && !current.dictionaryCode ? (
+                  <label className="block text-xs text-muted">
                     选项（每行一个，格式：显示名|值）
                     <textarea
                       rows={4}
