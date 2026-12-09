@@ -35,6 +35,7 @@ const routes = [
   ["/console/system/dictionaries", "数据字典"],
   ["/console/system/import-config", "配置搬迁"],
   ["/console/system/audit", "审计日志"],
+  ["/console/system/integrity", "数据自检"],
   ["/console/system/health", "运行状态"],
 ];
 
