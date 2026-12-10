@@ -35,6 +35,9 @@ RUN --mount=type=cache,target=/app/.next/cache \
 # ---------- 运行 ----------
 FROM base AS runner
 ENV NODE_ENV=production
+# 线上跑的是哪个提交：构建时注入，健康检查里能直接看到
+ARG GIT_COMMIT=""
+ENV APP_COMMIT=${GIT_COMMIT}
 WORKDIR /app
 
 COPY --from=builder /app ./
