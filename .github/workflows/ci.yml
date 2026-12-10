@@ -132,6 +132,10 @@ jobs:
       - name: 审批引擎行为
         run: node scripts/e2e-workflow-engine.mjs http://127.0.0.1:3000
 
+      # 引擎边界：会签中驳回、转办后权限、撤回清理
+      - name: 引擎边界行为
+        run: node scripts/e2e-engine-edges.mjs http://127.0.0.1:3000
+
       - name: 批量导入界面
         run: node scripts/e2e-import-forms.mjs http://127.0.0.1:3000
 
