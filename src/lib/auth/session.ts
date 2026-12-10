@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
+import { connection } from "next/server";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { SESSION_COOKIE, SESSION_TTL_SECONDS } from "./constants";
@@ -78,6 +79,10 @@ export async function createSession(
 }
 
 export const getSession = cache(async (): Promise<SessionUser | null> => {
+  // 先声明请求时渲染：不写的话，Next 会在预渲染阶段跑这里的数据库查询与日期反序列化，
+  // 报 unstable value 并把整段作废（日志刷屏 + 多一次无用渲染）。
+  // 在服务端动作里调用时，connection() 是空操作。
+  await connection();
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
   if (!token) return null;
