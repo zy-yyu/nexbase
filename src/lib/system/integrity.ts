@@ -126,5 +126,33 @@ export async function runIntegrityChecks(tenantId: string): Promise<IntegrityChe
     hint: "用户点进去会直接 404",
   });
 
+  // 待办挂在已停用账号上：流程会一直卡住，没人能处理
+  const disabledAssigneeCount = await prisma.$queryRaw<{ count: bigint }[]>(Prisma.sql`
+    SELECT count(*) AS count
+    FROM workflow_tasks t
+    JOIN users u ON u.id = t.assignee_id
+    WHERE t.tenant_id = ${tenantId}
+      AND t.status = 'PENDING'
+      AND u.status <> 'ACTIVE'
+  `);
+
+  const disabledAssigneeSamples = await prisma.$queryRaw<{ node_name: string; email: string }[]>(Prisma.sql`
+    SELECT t.node_name, u.email
+    FROM workflow_tasks t
+    JOIN users u ON u.id = t.assignee_id
+    WHERE t.tenant_id = ${tenantId}
+      AND t.status = 'PENDING'
+      AND u.status <> 'ACTIVE'
+    LIMIT 5
+  `);
+
+  checks.push({
+    key: "disabled-assignee",
+    label: "待办挂在已停用的账号上",
+    count: Number(disabledAssigneeCount[0]?.count ?? 0),
+    samples: disabledAssigneeSamples.map((row) => `${row.node_name} · ${row.email}`),
+    hint: "账号停用后待办没人能处理，流程会一直卡住；应转办或恢复账号",
+  });
+
   return checks;
 }
