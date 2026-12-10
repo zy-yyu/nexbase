@@ -49,12 +49,16 @@ function TrendChart({ points }: { points: { label: string; count: number }[] }) 
 
   return (
     <div className="flex items-end gap-1.5" style={{ height: CHART_HEIGHT + 28 }}>
-      {points.map((point) => {
+      {points.map((point, index) => {
         // 用像素高度：百分比高度在没有固定高度的 flex 子项里不生效，柱子会塌成 0
         const height = Math.max(Math.round((point.count / max) * CHART_HEIGHT), point.count > 0 ? 4 : 2);
 
         return (
-          <div key={point.label} className="group flex flex-1 flex-col items-center justify-end gap-1">
+          <div
+            key={point.label}
+            // min-w-0：不给最小宽度，日期标签会把 14 根柱子撑出屏幕（手机上整页横向溢出）
+            className="group flex min-w-0 flex-1 flex-col items-center justify-end gap-1"
+          >
             <span className="text-[10px] text-muted opacity-0 transition-opacity group-hover:opacity-100">
               {point.count}
             </span>
@@ -63,7 +67,14 @@ function TrendChart({ points }: { points: { label: string; count: number }[] }) 
               style={{ height }}
               title={`${point.label}：${point.count} 条`}
             />
-            <span className="whitespace-nowrap text-[10px] text-muted">{point.label}</span>
+            {/* 小屏只显示三分之一的日期，避免 14 个标签把柱子挤爆 */}
+            <span
+              className={`whitespace-nowrap text-[10px] text-muted ${
+                index % 3 === 0 ? "" : "hidden sm:inline"
+              }`}
+            >
+              {point.label}
+            </span>
           </div>
         );
       })}
