@@ -1,3 +1,4 @@
+import { STATUS_LABEL } from "@/lib/workflow/status";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/console/ui";
@@ -9,13 +10,6 @@ import { Pagination } from "@/components/console/ui";
 
 export const metadata: Metadata = {
   title: "我的申请",
-};
-
-const STATUS_LABEL: Record<string, string> = {
-  RUNNING: "审批中",
-  APPROVED: "已办结",
-  REJECTED: "已驳回",
-  CANCELED: "已撤销",
 };
 
 const PAGE_SIZE = 20;
@@ -35,12 +29,15 @@ async function MyApplications({ page }: { page: number }) {
     }),
   ]);
 
+  // 事项名按表单编码匹配：多个事项可以共用一条流程，按流程反查会张冠李戴
   const services = await prisma.serviceItem.findMany({
     where: { tenantId: session.tenant.id },
-    select: { workflowCode: true, name: true },
+    select: { formCode: true, workflowCode: true, name: true },
   });
-  const nameOf = (workflowCode: string) =>
-    services.find((service) => service.workflowCode === workflowCode)?.name ?? null;
+  const nameOf = (formCode: string | null, workflowCode: string) =>
+    services.find((service) => service.formCode === formCode)?.name ??
+    services.find((service) => service.workflowCode === workflowCode)?.name ??
+    null;
 
   return (
     <div className="space-y-6">
@@ -70,7 +67,7 @@ async function MyApplications({ page }: { page: number }) {
             >
               <Link href={`/console/workflow/${instance.id}`} className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">
-                  {nameOf(instance.definition.code) ?? instance.definition.name}
+                  {nameOf(instance.formCode, instance.definition.code) ?? instance.definition.name}
                 </p>
                 <p className="mt-0.5 font-mono text-xs text-muted">
                   {new Intl.DateTimeFormat("zh-CN", {

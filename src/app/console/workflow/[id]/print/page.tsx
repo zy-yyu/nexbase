@@ -1,3 +1,4 @@
+import { STATUS_LABEL } from "@/lib/workflow/status";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -9,13 +10,6 @@ import { PrintButton } from "./print-button";
 
 export const metadata: Metadata = {
   title: "打印申请单",
-};
-
-const STATUS_LABEL: Record<string, string> = {
-  RUNNING: "进行中",
-  APPROVED: "已通过",
-  REJECTED: "已驳回",
-  CANCELED: "已撤销",
 };
 
 function formatTime(date: Date): string {

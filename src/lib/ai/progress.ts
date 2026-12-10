@@ -1,5 +1,7 @@
 /** 「我的申请到哪了」这类问题的识别与回答 */
 
+import { STATUS_LABEL } from "@/lib/workflow/status";
+
 const INTENT_PATTERNS = [
   /我的(申请|流程|审批)/,
   /(进度|到哪|走到哪|处理到)/,
@@ -21,12 +23,6 @@ export type ProgressItem = {
   currentNodeName?: string | null;
 };
 
-const STATUS_TEXT: Record<ProgressItem["status"], string> = {
-  RUNNING: "审批中",
-  APPROVED: "已通过",
-  REJECTED: "已驳回",
-  CANCELED: "已撤销",
-};
 
 function formatDate(date: Date): string {
   return new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium" }).format(date);
@@ -44,7 +40,7 @@ export function buildProgressAnswer(items: ProgressItem[]): string {
       const node = item.currentNodeName ? `，当前在「${item.currentNodeName}」` : "";
       return `${head} — 审批中${node}`;
     }
-    return `${head} — ${STATUS_TEXT[item.status]}`;
+    return `${head} — ${STATUS_LABEL[item.status]}`;
   });
 
   const running = items.filter((item) => item.status === "RUNNING").length;

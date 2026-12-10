@@ -1,3 +1,4 @@
+import { STATUS_LABEL } from "@/lib/workflow/status";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -11,13 +12,6 @@ import { TaskActions } from "@/components/workflow/task-actions";
 
 export const metadata: Metadata = {
   title: "流程详情",
-};
-
-const STATUS_LABEL: Record<string, string> = {
-  RUNNING: "进行中",
-  APPROVED: "已通过",
-  REJECTED: "已驳回",
-  CANCELED: "已撤销",
 };
 
 const ACTION_LABEL: Record<string, string> = {

@@ -1,3 +1,4 @@
+import { STATUS_LABEL } from "@/lib/workflow/status";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -8,13 +9,6 @@ import { EmptyState, ListSkeleton, PageHeader, Pagination, TableShell, Th } from
 
 export const metadata: Metadata = {
   title: "全部申请",
-};
-
-const STATUS_LABEL: Record<string, string> = {
-  RUNNING: "进行中",
-  APPROVED: "已通过",
-  REJECTED: "已驳回",
-  CANCELED: "已撤销",
 };
 
 const PAGE_SIZE = 20;

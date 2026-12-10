@@ -60,6 +60,42 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
 
   if (!candidate) {
     const known = users[0];
+
+    // 账号或租户被停用时给出明确原因；只有密码正确才提示，避免对陌生人泄露账号状态
+    if (known && (await compare(password, known.passwordHash))) {
+      const reason =
+        known.tenant.status !== "ACTIVE"
+          ? "该学校已停用，请联系平台管理员"
+          : "该账号已被停用，请联系管理员";
+      await recordAudit({
+        tenantId: known.tenantId,
+        userId: known.id,
+        action: "LOGIN_FAILED",
+        resource: "session",
+        detail: { email, reason: "账号不可用" },
+      });
+      await recordLoginAttempt({ ip, email, success: false });
+      return { error: reason, email };
+    }
+
+    if (known) {
+      await recordAudit({
+        tenantId: known.tenantId,
+        userId: known.id,
+        action: "LOGIN_FAILED",
+        resource: "session",
+        detail: { email, reason: "账号不可用" },
+      });
+    }
+    await recordLoginAttempt({ ip, email, success: false });
+    return { error: INVALID, email };
+  }
+        detail: { email, reason: "账号不可用" },
+      });
+      await recordLoginAttempt({ ip, email, success: false });
+      return { error: reason, email };
+    }
+
     if (known) {
       await recordAudit({
         tenantId: known.tenantId,
