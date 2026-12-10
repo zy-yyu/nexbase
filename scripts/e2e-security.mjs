@@ -1,8 +1,10 @@
 import { chromium } from "playwright-core";
 
+const channel = process.env.E2E_CHANNEL ?? "msedge";
+
 const base = process.argv[2] ?? "http://127.0.0.1:3176";
 const otherInstance = process.argv[3] ?? "";
-const browser = await chromium.launch({ channel: "msedge", headless: true });
+const browser = await chromium.launch({ channel, headless: true });
 
 let pass = 0;
 const failures = [];

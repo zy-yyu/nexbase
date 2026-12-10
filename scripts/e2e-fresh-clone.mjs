@@ -1,7 +1,9 @@
 import { chromium } from "playwright-core";
 
+const channel = process.env.E2E_CHANNEL ?? "msedge";
+
 const base = process.argv[2] ?? "http://127.0.0.1:3190";
-const browser = await chromium.launch({ channel: "msedge", headless: true });
+const browser = await chromium.launch({ channel, headless: true });
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 
 const health = await page.request.get(base + "/api/health");
