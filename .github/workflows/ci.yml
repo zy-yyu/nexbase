@@ -118,6 +118,23 @@ jobs:
       - name: 全站路由巡检
         run: node scripts/e2e-route-sweep.mjs http://127.0.0.1:3000
 
+      # 404 与缺失资源：状态码写错、存在性判断误伤真实页面都会在这里暴露
+      - name: 404 行为
+        run: node scripts/e2e-404.mjs http://127.0.0.1:3000
+
+      - name: 缺失资源返回 404
+        run: node scripts/e2e-missing-entity.mjs http://127.0.0.1:3000
+
+      # 引擎核心行为：会签、或签、条件分支、撤回、转办
+      - name: 会签与或签
+        run: node scripts/e2e-sign-off.mjs http://127.0.0.1:3000
+
+      - name: 审批引擎行为
+        run: node scripts/e2e-workflow-engine.mjs http://127.0.0.1:3000
+
+      - name: 批量导入界面
+        run: node scripts/e2e-import-forms.mjs http://127.0.0.1:3000
+
       - name: 失败时输出服务日志
         if: failure()
         run: tail -100 /tmp/server.log
