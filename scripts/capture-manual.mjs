@@ -1,6 +1,6 @@
 import { chromium } from "playwright-core";
 import { mkdirSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 
 const base = process.argv[2] ?? "http://127.0.0.1:3229";
 const outDir = process.argv[3] ?? "docs/assets/manual";
