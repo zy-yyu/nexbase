@@ -136,6 +136,29 @@ export const getSession = cache(async (): Promise<SessionUser | null> => {
   };
 });
 
+/**
+ * 轻量会话校验：只回答「这个 token 现在还有效吗」。
+ *
+ * 给 proxy 用——每个控制台请求都要跑一次，所以只查必要字段、不做权限聚合。
+ * 条件里包含用户与租户状态：停用的账号/租户即使 cookie 还在也当无效处理。
+ */
+export async function validateSessionToken(token: string): Promise<boolean> {
+  const rows = await prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
+    SELECT s.id
+    FROM sessions s
+    JOIN users u   ON u.id = s.user_id
+    JOIN tenants t ON t.id = u.tenant_id
+    WHERE s.token_hash = ${hashToken(token)}
+      AND s.revoked_at IS NULL
+      AND s.expires_at > now()
+      AND u.status = 'ACTIVE'
+      AND t.status = 'ACTIVE'
+    LIMIT 1
+  `);
+
+  return rows.length > 0;
+}
+
 export async function destroySession() {
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
