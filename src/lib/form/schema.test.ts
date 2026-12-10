@@ -300,3 +300,40 @@ describe("联动显示的条件运算符", () => {
     expect(shown.ok).toBe(false);
   });
 });
+
+describe("邮箱、手机号与日期字段", () => {
+  const schema = {
+    title: "联系信息",
+    fields: [
+      { id: "mail", type: "email" as const, label: "邮箱" },
+      { id: "tel", type: "phone" as const, label: "手机号" },
+      { id: "day", type: "date" as const, label: "日期" },
+    ],
+  };
+
+  it("合法邮箱与手机号通过", () => {
+    const result = validateValues(schema, { mail: "a@b.edu", tel: "13800001111", day: "2026-12-20" });
+    expect(result.ok).toBe(true);
+  });
+
+  it("邮箱格式不对被拦下", () => {
+    const result = validateValues(schema, { mail: "not-an-email", tel: "13800001111", day: "2026-12-20" });
+    expect(result.ok).toBe(false);
+  });
+
+  it("手机号位数不对被拦下", () => {
+    const result = validateValues(schema, { mail: "a@b.edu", tel: "1380000", day: "2026-12-20" });
+    expect(result.ok).toBe(false);
+  });
+
+  it("日期格式不对被拦下", () => {
+    const result = validateValues(schema, { mail: "a@b.edu", tel: "13800001111", day: "2026/12/20" });
+    expect(result.ok).toBe(false);
+  });
+
+  it("空值不触发格式校验（非必填）", () => {
+    const result = validateValues(schema, {});
+    expect(result.ok).toBe(true);
+  });
+});
+
