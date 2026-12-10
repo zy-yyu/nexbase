@@ -45,12 +45,14 @@ for (const [name, script, args] of suites) {
   process.stdout.write(`\n=== ${name} ===\n`);
   const { code, output } = await run(script, args);
   process.stdout.write(output);
-  const summary = output.match(/结果：(\d+) 通过 \/ (\d+) 失败/);
+  // 三种汇总格式：X 通过 / Y 失败、X 通过 / Y 有问题、以及逐条编号（1) 2) …）
+  const summary = output.match(/结果：(\d+) 通过 \/ (\d+) (?:失败|有问题)/);
+  const numbered = output.match(/^\s*\d+\)/gm);
   results.push({
     name,
     ok: code === 0,
-    pass: summary ? Number(summary[1]) : null,
-    fail: summary ? Number(summary[2]) : null,
+    pass: summary ? Number(summary[1]) : numbered ? numbered.length : null,
+    fail: summary ? Number(summary[2]) : 0,
   });
 }
 
