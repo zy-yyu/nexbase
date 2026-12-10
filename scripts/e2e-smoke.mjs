@@ -76,11 +76,14 @@ try {
   await student.waitForURL("**/console/hall/mine", { timeout: 30000 });
   pass("学生提交申请");
 
-  // 5. 我的申请可见
+  // 列表是流式渲染的：只等标题会出现「标题已到、列表还没到」的假失败，直接等断言目标
   await student.waitForSelector("text=我的申请", { timeout: 20000 });
-  const mineText = await student.locator("main").innerText();
-  if (mineText.includes("审批中")) pass("我的申请显示审批中");
-  else fail("我的申请显示审批中");
+  const hasPending = await student
+    .waitForSelector("text=审批中", { timeout: 20000 })
+    .then(() => true)
+    .catch(() => false);
+  if (hasPending) pass("我的申请显示审批中");
+  else fail("我的申请显示审批中", (await student.locator("main").innerText()).replace(/\s+/g, " ").slice(0, 140));
 
   // 6. 教师审批
   const teacher = await newPage();

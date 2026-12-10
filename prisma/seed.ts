@@ -348,6 +348,37 @@ const DEMO_FORMS = [
       ],
     },
   },
+  {
+    code: "thesis",
+    name: "优秀论文评选",
+    description: "提交论文参评，两位专家会签通过后进入公示。",
+    schema: {
+      title: "优秀论文评选",
+      description: "提交后需要两位专家都同意，任一专家退回即终止。",
+      submitLabel: "提交参评",
+      fields: [
+        { id: "paperTitle", type: "text", label: "论文题目", required: true },
+        { id: "venue", type: "text", label: "发表期刊或会议", required: true, width: "half" },
+        { id: "publishedAt", type: "date", label: "发表日期", required: true, width: "half" },
+        { id: "summary", type: "textarea", label: "成果简介", required: true, rows: 4, rules: { maxLength: 500 } },
+      ],
+    },
+  },
+  {
+    code: "room",
+    name: "教室借用申请",
+    description: "借用教室办活动，后勤处任一人审批即可。",
+    schema: {
+      title: "教室借用申请",
+      description: "提交后由后勤处审批，任一位老师同意即通过。",
+      submitLabel: "提交申请",
+      fields: [
+        { id: "room", type: "text", label: "教室", required: true, width: "half", placeholder: "例如 教三 201" },
+        { id: "useDate", type: "date", label: "使用日期", required: true, width: "half" },
+        { id: "purpose", type: "textarea", label: "用途", required: true, rows: 3 },
+      ],
+    },
+  },
 ];
 
 
@@ -392,6 +423,56 @@ const DEMO_WORKFLOWS = [
       ],
     },
   },
+  {
+    code: "thesis-approval",
+    name: "优秀论文评选审批",
+    description: "两位专家会签，全部同意才算通过。",
+    schema: {
+      nodes: [
+        { id: "start", type: "start", name: "发起" },
+        {
+          id: "review",
+          type: "approval",
+          name: "专家评审（会签）",
+          approvalMode: "all",
+          assignees: [
+            { type: "role", value: "approver" },
+            { type: "role", value: "tenant_admin" },
+          ],
+        },
+        { id: "end", type: "end", name: "结束" },
+      ],
+      edges: [
+        { from: "start", to: "review" },
+        { from: "review", to: "end" },
+      ],
+    },
+  },
+  {
+    code: "room-approval",
+    name: "教室借用审批",
+    description: "后勤处任一人同意即可通过（或签）。",
+    schema: {
+      nodes: [
+        { id: "start", type: "start", name: "发起" },
+        {
+          id: "logistics",
+          type: "approval",
+          name: "后勤处审批（或签）",
+          approvalMode: "any",
+          assignees: [
+            { type: "role", value: "approver" },
+            { type: "role", value: "tenant_admin" },
+          ],
+        },
+        { id: "end", type: "end", name: "结束" },
+      ],
+      edges: [
+        { from: "start", to: "logistics" },
+        { from: "logistics", to: "end" },
+      ],
+    },
+  },
 ];
 
 const DEMO_SERVICES = [
@@ -412,6 +493,24 @@ const DEMO_SERVICES = [
     formCode: "leave",
     workflowCode: "leave-approval",
     sort: 2,
+  },
+  {
+    code: "thesis",
+    name: "优秀论文评选",
+    description: "报送参评论文，两位专家会签通过后公示。",
+    category: "成果申报",
+    formCode: "thesis",
+    workflowCode: "thesis-approval",
+    sort: 3,
+  },
+  {
+    code: "room",
+    name: "教室借用",
+    description: "借用教室办活动，后勤处任一人审批即可。",
+    category: "场地服务",
+    formCode: "room",
+    workflowCode: "room-approval",
+    sort: 4,
   },
 ];
 
