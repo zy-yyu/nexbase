@@ -90,24 +90,6 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
     await recordLoginAttempt({ ip, email, success: false });
     return { error: INVALID, email };
   }
-        detail: { email, reason: "账号不可用" },
-      });
-      await recordLoginAttempt({ ip, email, success: false });
-      return { error: reason, email };
-    }
-
-    if (known) {
-      await recordAudit({
-        tenantId: known.tenantId,
-        userId: known.id,
-        action: "LOGIN_FAILED",
-        resource: "session",
-        detail: { email, reason: "账号不可用" },
-      });
-    }
-    await recordLoginAttempt({ ip, email, success: false });
-    return { error: INVALID, email };
-  }
 
   // 连续失败达到阈值直接锁定，不再做密码比对——避免继续被暴力尝试
   const lock = await checkLoginLock(candidate.tenantId, candidate.id);
