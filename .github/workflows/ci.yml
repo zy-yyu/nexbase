@@ -159,6 +159,10 @@ jobs:
       - name: 无障碍
         run: node scripts/e2e-a11y.mjs http://127.0.0.1:3000
 
+      # 手机端布局：17 个页面的窄屏检查
+      - name: 手机端
+        run: node scripts/e2e-mobile-sweep.mjs http://127.0.0.1:3000
+
       # 数据一致性自检
       - name: 数据自检
         run: node scripts/e2e-integrity.mjs http://127.0.0.1:3000
