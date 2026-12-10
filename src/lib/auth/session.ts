@@ -147,9 +147,13 @@ export const getSession = cache(async (): Promise<SessionUser | null> => {
  * 给 proxy 用——每个控制台请求都要跑一次，所以只查必要字段、不做权限聚合。
  * 条件里包含用户与租户状态：停用的账号/租户即使 cookie 还在也当无效处理。
  */
-export async function validateSessionToken(token: string): Promise<boolean> {
-  const rows = await prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
-    SELECT s.id
+export async function validateSessionToken(
+  token: string,
+): Promise<{ userId: string; tenantId: string } | null> {
+  const rows = await prisma.$queryRaw<
+    { id: string; user_id: string; tenant_id: string }[]
+  >(Prisma.sql`
+    SELECT s.id, s.user_id, u.tenant_id
     FROM sessions s
     JOIN users u   ON u.id = s.user_id
     JOIN tenants t ON t.id = u.tenant_id
@@ -161,7 +165,8 @@ export async function validateSessionToken(token: string): Promise<boolean> {
     LIMIT 1
   `);
 
-  return rows.length > 0;
+  const row = rows[0];
+  return row ? { userId: row.user_id, tenantId: row.tenant_id } : null;
 }
 
 export async function destroySession() {
