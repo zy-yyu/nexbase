@@ -1,3 +1,4 @@
+import { statusLabel } from "@/lib/workflow/status";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -10,13 +11,6 @@ export const metadata: Metadata = {
   title: "流程管理",
 };
 
-const STATUS_LABEL: Record<string, string> = {
-  RUNNING: "进行中",
-  APPROVED: "已通过",
-  REJECTED: "已驳回",
-  CANCELED: "已撤销",
-};
-
 function StatusBadge({ status }: { status: string }) {
   const tone =
     status === "APPROVED"
@@ -24,7 +18,7 @@ function StatusBadge({ status }: { status: string }) {
       : status === "REJECTED"
         ? "bg-red-50 text-red-600"
         : "bg-brand-soft text-brand";
-  return <span className={`rounded-full px-2.5 py-1 text-xs ${tone}`}>{STATUS_LABEL[status] ?? status}</span>;
+  return <span className={`rounded-full px-2.5 py-1 text-xs ${tone}`}>{statusLabel(status) ?? status}</span>;
 }
 
 /** 待办挂了多少小时（不足阈值返回 0） */
