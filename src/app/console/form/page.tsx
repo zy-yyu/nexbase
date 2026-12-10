@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { EmptyState, PageHeader } from "@/components/console/ui";
 import { Suspense } from "react";
 import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/auth/session";
@@ -18,33 +19,29 @@ async function FormList() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">表单管理</h1>
-          <p className="mt-1 text-sm text-muted">
-            表单由 JSON Schema 描述，渲染器按 Schema 生成界面与校验。改字段不需要改前端代码。
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Link
-            href="/console/form/import"
-            className="rounded-lg border border-line px-4 py-2 text-sm text-muted transition-colors hover:bg-surface hover:text-foreground"
-          >
-            导入表单
-          </Link>
-          <Link
-            href="/console/form/new"
-            className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-strong"
-          >
-            新建表单
-          </Link>
-        </div>
-      </div>
+      <PageHeader
+        title="表单管理"
+        description="表单由 JSON Schema 描述，渲染器按 Schema 生成界面与校验。改字段不需要改前端代码。"
+        actions={
+          <>
+            <Link
+              href="/console/form/import"
+              className="rounded-lg border border-line px-4 py-2 text-sm text-muted transition-colors hover:bg-surface hover:text-foreground"
+            >
+              导入表单
+            </Link>
+            <Link
+              href="/console/form/new"
+              className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-strong"
+            >
+              新建表单
+            </Link>
+          </>
+        }
+      />
 
       {forms.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-line p-10 text-center text-sm text-muted">
-          还没有表单定义。
-        </div>
+        <EmptyState title="还没有表单定义" description="新建一份表单，或用导出的 JSON 导入。" />
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {forms.map((form) => (
