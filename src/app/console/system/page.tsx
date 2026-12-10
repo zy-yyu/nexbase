@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/console/ui";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -93,12 +94,10 @@ async function SystemOverview() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">系统管理</h1>
-        <p className="mt-1 text-sm text-muted">
-          当前租户：{session.tenant.name}（{session.tenant.code}）
-        </p>
-      </div>
+      <PageHeader
+        title="系统管理"
+        description={`当前租户：${session.tenant.name}（${session.tenant.code}）`}
+      />
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {cards.map((card) =>

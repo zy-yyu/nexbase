@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/console/ui";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { prisma } from "@/lib/db";
@@ -28,12 +29,10 @@ async function SecurityPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">账号安全</h1>
-        <p className="mt-1 text-sm text-muted">
-          当前账号 {session.user.email}。密码修改后，其他设备会自动下线。
-        </p>
-      </div>
+      <PageHeader
+        title="账号安全"
+        description={`当前账号 ${session.user.email}。密码修改后，其他设备会自动下线。`}
+      />
 
       <section className="rounded-xl border border-line bg-background p-6">
         <h2 className="text-sm font-semibold">修改密码</h2>

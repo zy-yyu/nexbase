@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/console/ui";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -60,24 +61,22 @@ async function NotificationList({ filters }: { filters: Filters }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">消息</h1>
-          <p className="mt-1 text-sm text-muted">
-            共 {total} 条{unreadTotal > 0 ? `，其中 ${unreadTotal} 条未读` : ""}
-          </p>
-        </div>
-        {unreadTotal > 0 ? (
-          <form action={markAllReadAction}>
-            <button
-              type="submit"
-              className="rounded-lg border border-line px-4 py-2 text-sm text-muted transition-colors hover:bg-surface hover:text-foreground"
-            >
-              全部标记已读
-            </button>
-          </form>
-        ) : null}
-      </div>
+      <PageHeader
+        title="消息"
+        description={`共 ${total} 条${unreadTotal > 0 ? `，其中 ${unreadTotal} 条未读` : ""}`}
+        actions={
+          unreadTotal > 0 ? (
+            <form action={markAllReadAction}>
+              <button
+                type="submit"
+                className="rounded-lg border border-line px-4 py-2 text-sm text-muted transition-colors hover:bg-surface hover:text-foreground"
+              >
+                全部标记已读
+              </button>
+            </form>
+          ) : null
+        }
+      />
 
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <Link
