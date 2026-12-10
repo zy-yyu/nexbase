@@ -1,4 +1,6 @@
 import { chromium } from "playwright-core";
+
+const channel = process.env.E2E_CHANNEL ?? "msedge";
 import pg from "pg";
 import { readFileSync } from "node:fs";
 
@@ -12,7 +14,7 @@ async function connectionString() {
 
 const db = new pg.Client({ connectionString: await connectionString() });
 await db.connect();
-const browser = await chromium.launch({ channel: "msedge", headless: true });
+const browser = await chromium.launch({ channel, headless: true });
 
 let pass = 0;
 const failures = [];

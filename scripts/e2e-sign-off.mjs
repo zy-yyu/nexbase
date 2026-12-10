@@ -1,16 +1,22 @@
 import { chromium } from "playwright-core";
+
+const channel = process.env.E2E_CHANNEL ?? "msedge";
 import pg from "pg";
 import { readFileSync } from "node:fs";
 
 const base = process.argv[2] ?? "http://127.0.0.1:3228";
 
-// 从 .env 取连接串（只在本地/CI 跑）
-const env = readFileSync(new URL("../.env", import.meta.url), "utf8");
-const url = env.match(/^DATABASE_URL=(.+)$/m)?.[1]?.trim().replace(/^"|"$/g, "");
-const db = new pg.Client({ connectionString: url });
+// 连接串：CI 用环境变量，本地回落到 .env
+async function connectionString() {
+  if (process.env.DATABASE_URL) return process.env.DATABASE_URL;
+  const env = readFileSync(new URL("../.env", import.meta.url), "utf8");
+  return env.match(/^DATABASE_URL=(.+)$/m)?.[1]?.trim().replace(/^"|"$/g, "");
+}
+
+const db = new pg.Client({ connectionString: await connectionString() });
 await db.connect();
 
-const browser = await chromium.launch({ channel: "msedge", headless: true });
+const browser = await chromium.launch({ channel, headless: true });
 
 let pass = 0;
 const failures = [];
