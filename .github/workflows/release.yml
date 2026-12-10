@@ -69,6 +69,7 @@ jobs:
           tags: ${{ steps.tags.outputs.list }}
           build-args: |
             GIT_COMMIT=${{ github.sha }}
+            NEXT_PUBLIC_SHOW_DEMO_ACCOUNTS=1
           # ACR 不接受 buildx 默认附加的 provenance / SBOM 清单，这里关掉
           provenance: false
           sbom: false

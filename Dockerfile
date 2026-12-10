@@ -17,6 +17,9 @@ ENV NODE_OPTIONS="--max-old-space-size=768"
 # 跳过 next build 内置的 TypeScript 检查：这是构建里最吃内存的一步，
 # 而 CI 已经跑过 tsc --noEmit，服务器上再跑一遍既慢又容易把机器压垮。
 ENV SKIP_TYPE_CHECK=1
+# 登录页是否显示演示账号；NEXT_PUBLIC_* 在构建时内联，必须在构建阶段给
+ARG NEXT_PUBLIC_SHOW_DEMO_ACCOUNTS=""
+ENV NEXT_PUBLIC_SHOW_DEMO_ACCOUNTS=${NEXT_PUBLIC_SHOW_DEMO_ACCOUNTS}
 
 RUN pnpm config set registry https://registry.npmmirror.com
 RUN pnpm config set store-dir /pnpm/store

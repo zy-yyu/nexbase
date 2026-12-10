@@ -70,12 +70,15 @@ export function LoginForm() {
         {pending ? "登录中…" : "登录"}
       </button>
 
-      <div className="rounded-lg border border-dashed border-line bg-surface px-3.5 py-3 text-xs leading-6 text-muted">
-        <p className="font-medium text-foreground">演示账号</p>
-        <p>学生 student@demo.edu / Student@123</p>
-        <p>审批人 teacher@demo.edu / Teacher@123</p>
-        <p>管理员 admin@demo.edu / Admin@123</p>
-      </div>
+      {/* 演示环境才显示账号密码；正式上线时应关掉，避免公开可用凭据 */}
+      {process.env.NEXT_PUBLIC_SHOW_DEMO_ACCOUNTS === "1" ? (
+        <div className="rounded-lg border border-dashed border-line bg-surface px-3.5 py-3 text-xs leading-6 text-muted">
+          <p className="font-medium text-foreground">演示账号</p>
+          <p>学生 student@demo.edu / Student@123</p>
+          <p>审批人 teacher@demo.edu / Teacher@123</p>
+          <p>管理员 admin@demo.edu / Admin@123</p>
+        </div>
+      ) : null}
     </form>
   );
 }
