@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PageHeader } from "@/components/console/ui";
 import { Suspense } from "react";
 import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/auth/session";
@@ -22,12 +23,10 @@ async function RoleList() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">角色权限</h1>
-        <p className="mt-1 text-sm text-muted">
-          角色决定账号能看到哪些菜单。点击角色调整它包含的权限码。
-        </p>
-      </div>
+      <PageHeader
+        title="角色权限"
+        description="角色决定账号能看到哪些菜单。点击角色调整它包含的权限码。"
+      />
 
       <div className="overflow-x-auto rounded-xl border border-line">
         <table className="w-full text-sm">

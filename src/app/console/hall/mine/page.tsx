@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PageHeader } from "@/components/console/ui";
 import { Suspense } from "react";
 import { prisma } from "@/lib/db";
 import { requireSession } from "@/lib/auth/session";
@@ -43,18 +44,18 @@ async function MyApplications({ page }: { page: number }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">我的申请</h1>
-          <p className="mt-1 text-sm text-muted">这里只显示你发起的流程（共 {total} 条）。</p>
-        </div>
-        <Link
-          href="/console/hall"
-          className="rounded-lg border border-line px-4 py-2 text-sm text-muted transition-colors hover:bg-surface hover:text-foreground"
-        >
-          去办事大厅
-        </Link>
-      </div>
+      <PageHeader
+        title="我的申请"
+        description={`这里只显示你发起的流程（共 ${total} 条）。`}
+        actions={
+          <Link
+            href="/console/hall"
+            className="rounded-lg border border-line px-4 py-2 text-sm text-muted transition-colors hover:bg-surface hover:text-foreground"
+          >
+            去办事大厅
+          </Link>
+        }
+      />
 
       {instances.length === 0 ? (
         <div className="rounded-xl border border-dashed border-line p-10 text-center text-sm text-muted">
