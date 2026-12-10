@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect } from "react";
 
 /** 控制台级错误边界：某个页面出错时，仍保留整体框架可用 */
@@ -29,12 +30,12 @@ export default function ConsoleError({
         >
           重试
         </button>
-        <a
+        <Link
           href="/console"
           className="rounded-lg border border-line px-4 py-2 text-sm text-muted transition-colors hover:bg-surface hover:text-foreground"
         >
           返回工作台
-        </a>
+        </Link>
       </div>
     </div>
   );
