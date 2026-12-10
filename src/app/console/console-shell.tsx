@@ -1,14 +1,18 @@
 import { Suspense } from "react";
 import { CONSOLE_NAV } from "@/lib/navigation";
 import { logoutAction } from "@/lib/auth/actions";
-import { requireSession } from "@/lib/auth/session";
+import { getSession } from "@/lib/auth/session";
 import { SiteLogo } from "@/components/site/site-logo";
 import { NavLink } from "./nav-link";
 import { NotificationBell } from "./notification-bell";
 import { MobileNav } from "./mobile-nav";
+import { SessionExpired } from "./session-expired";
 
 export async function ConsoleShell({ children }: { children: React.ReactNode }) {
-  const session = await requireSession();
+  const session = await getSession();
+  // 会话失效时不能 redirect（流已开始，302 发不出去），改为渲染提示页由浏览器跳转
+  if (!session) return <SessionExpired />;
+
   const granted = new Set(session.permissions);
   const navItems = CONSOLE_NAV.filter((item) => granted.has(item.code));
 

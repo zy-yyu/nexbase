@@ -15,6 +15,9 @@ function slowQueryMs(): number {
 
 const SLOW = slowQueryMs();
 
+/** PRISMA_LOG_QUERIES=1 时记录每一条 SQL，用于排查 N+1；平时只看慢查询 */
+const LOG_ALL = process.env.PRISMA_LOG_QUERIES === "1";
+
 export const prisma =
   globalForPrisma.prisma ??
   new PrismaClient({
@@ -22,14 +25,18 @@ export const prisma =
     log: [
       { emit: "event", level: "error" },
       // 慢查询单独走事件，线上可以据此定位问题，不必开全量日志
-      ...(SLOW > 0 ? [{ emit: "event" as const, level: "query" as const }] : []),
+      ...(SLOW > 0 || LOG_ALL ? [{ emit: "event" as const, level: "query" as const }] : []),
       ...(process.env.NODE_ENV === "development" ? [{ emit: "stdout" as const, level: "warn" as const }] : []),
     ],
   });
 
-if (SLOW > 0) {
+if (SLOW > 0 || LOG_ALL) {
   // @ts-expect-error 事件类型由运行时决定
   prisma.$on("query", (event: { query: string; duration: number }) => {
+    if (LOG_ALL) {
+      console.log(`[db] ${event.duration}ms ${event.query.replace(/\s+/g, " ").slice(0, 140)}`);
+      return;
+    }
     if (event.duration > SLOW) {
       console.warn(`[db] 慢查询 ${event.duration}ms: ${event.query.slice(0, 200)}`);
     }

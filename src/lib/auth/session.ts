@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
+import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { SESSION_COOKIE, SESSION_TTL_SECONDS } from "./constants";
 
@@ -9,6 +10,19 @@ export type SessionRole = {
   code: string;
   name: string;
   dataScope: "ALL" | "DEPARTMENT" | "DEPARTMENT_AND_CHILDREN" | "SELF";
+};
+
+type SessionRow = {
+  session_id: string;
+  user_id: string;
+  user_name: string;
+  user_email: string;
+  department_id: string | null;
+  tenant_id: string;
+  tenant_code: string;
+  tenant_name: string;
+  roles: { code: string; name: string; scope: string }[];
+  permissions: string[];
 };
 
 export type SessionUser = {
@@ -68,58 +82,57 @@ export const getSession = cache(async (): Promise<SessionUser | null> => {
   const token = store.get(SESSION_COOKIE)?.value;
   if (!token) return null;
 
-  const session = await prisma.session.findUnique({
-    where: { tokenHash: hashToken(token) },
-    include: {
-      user: {
-        include: {
-          tenant: true,
-          roles: {
-            include: {
-              role: {
-                include: {
-                  permissions: { include: { permission: true } },
-                },
-              },
-            },
-          },
-        },
-      },
-    },
-  });
+  // Prisma 的嵌套 include 会按关系层级各发一条 SQL，会话解析因此要往返 7 次。
+  // 这是每个请求都要走的热路径，改成一条 JOIN 查询，聚合成一行。
+  const rows = await prisma.$queryRaw<SessionRow[]>(Prisma.sql`
+    SELECT
+      s.id            AS session_id,
+      u.id            AS user_id,
+      u.name          AS user_name,
+      u.email         AS user_email,
+      u.department_id AS department_id,
+      t.id            AS tenant_id,
+      t.code          AS tenant_code,
+      t.name          AS tenant_name,
+      COALESCE(
+        jsonb_agg(DISTINCT jsonb_build_object('code', r.code, 'name', r.name, 'scope', r.data_scope))
+          FILTER (WHERE r.id IS NOT NULL),
+        '[]'::jsonb
+      ) AS roles,
+      COALESCE(array_agg(DISTINCT p.code) FILTER (WHERE p.code IS NOT NULL), '{}') AS permissions
+    FROM sessions s
+    JOIN users u   ON u.id = s.user_id
+    JOIN tenants t ON t.id = u.tenant_id
+    LEFT JOIN user_roles ur       ON ur.user_id = u.id
+    LEFT JOIN roles r             ON r.id = ur.role_id
+    LEFT JOIN role_permissions rp ON rp.role_id = r.id
+    LEFT JOIN permissions p       ON p.id = rp.permission_id
+    WHERE s.token_hash = ${hashToken(token)}
+      AND s.revoked_at IS NULL
+      AND s.expires_at > now()
+      AND u.status = 'ACTIVE'
+      AND t.status = 'ACTIVE'
+    GROUP BY s.id, u.id, u.name, u.email, u.department_id, t.id, t.code, t.name
+  `);
 
-  if (!session) return null;
-  if (session.revokedAt) return null;
-  if (session.expiresAt.getTime() <= Date.now()) return null;
-  if (session.user.status !== "ACTIVE") return null;
-  if (session.user.tenant.status !== "ACTIVE") return null;
-
-  const permissions = new Set<string>();
-  for (const userRole of session.user.roles) {
-    for (const rolePermission of userRole.role.permissions) {
-      permissions.add(rolePermission.permission.code);
-    }
-  }
+  const row = rows[0];
+  if (!row) return null;
 
   return {
-    sessionId: session.id,
-    tenant: {
-      id: session.user.tenant.id,
-      code: session.user.tenant.code,
-      name: session.user.tenant.name,
-    },
+    sessionId: row.session_id,
+    tenant: { id: row.tenant_id, code: row.tenant_code, name: row.tenant_name },
     user: {
-      id: session.user.id,
-      name: session.user.name,
-      email: session.user.email,
-      departmentId: session.user.departmentId,
+      id: row.user_id,
+      name: row.user_name,
+      email: row.user_email,
+      departmentId: row.department_id,
     },
-    roles: session.user.roles.map((userRole) => ({
-      code: userRole.role.code,
-      name: userRole.role.name,
-      dataScope: userRole.role.dataScope,
+    roles: row.roles.map((role) => ({
+      code: role.code,
+      name: role.name,
+      dataScope: role.scope as SessionRole["dataScope"],
     })),
-    permissions: [...permissions].sort(),
+    permissions: [...row.permissions].sort(),
   };
 });
 
