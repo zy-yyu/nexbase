@@ -24,6 +24,9 @@ const suites = [
   ["安全边界", "e2e-security.mjs", [base]],
   ["会话行为", "e2e-session-behavior.mjs", [base]],
   ["无障碍", "e2e-a11y.mjs", [base]],
+  ["设计器", "e2e-designer.mjs", [base]],
+  ["多租户", "e2e-tenants.mjs", [base]],
+  ["手机端", "e2e-mobile-sweep.mjs", [base]],
   ["数据自检", "e2e-integrity.mjs", [base]],
 ];
 
