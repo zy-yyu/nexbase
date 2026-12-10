@@ -1,7 +1,7 @@
 import { chromium, devices } from "playwright-core";
 
 const base = process.argv[2] ?? "http://127.0.0.1:3185";
-const browser = await chromium.launch({ channel: "msedge", headless: true });
+const browser = await chromium.launch({ channel, headless: true });
 const context = await browser.newContext({ ...devices["iPhone 13"] });
 const page = await context.newPage();
 

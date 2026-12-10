@@ -1,10 +1,12 @@
 import { chromium } from "playwright-core";
+
+const channel = process.env.E2E_CHANNEL ?? "msedge";
 import { readFileSync } from "node:fs";
 
 const base = process.argv[2] ?? "http://127.0.0.1:3179";
 const logFile = process.argv[3] ?? "F:\\Project\\queries.log";
 
-const browser = await chromium.launch({ channel: "msedge", headless: true });
+const browser = await chromium.launch({ channel, headless: true });
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 
 // Next 会预取页面里所有链接，预取也会触达数据库；不排除掉就会把别人的查询算到当前页头上

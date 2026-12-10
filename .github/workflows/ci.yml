@@ -135,6 +135,22 @@ jobs:
       - name: 批量导入界面
         run: node scripts/e2e-import-forms.mjs http://127.0.0.1:3000
 
+      # 权限与访问边界：越权、跨租户隔离
+      - name: 安全边界
+        run: node scripts/e2e-security.mjs http://127.0.0.1:3000
+
+      # 会话失效、被踢出、重新登录
+      - name: 会话行为
+        run: node scripts/e2e-session-behavior.mjs http://127.0.0.1:3000
+
+      # 可访问名称、图片 alt、标题层级、焦点可见
+      - name: 无障碍
+        run: node scripts/e2e-a11y.mjs http://127.0.0.1:3000
+
+      # 数据一致性自检
+      - name: 数据自检
+        run: node scripts/e2e-integrity.mjs http://127.0.0.1:3000
+
       - name: 失败时输出服务日志
         if: failure()
         run: tail -100 /tmp/server.log

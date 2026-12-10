@@ -1,7 +1,9 @@
 import { chromium } from "playwright-core";
 
+const channel = process.env.E2E_CHANNEL ?? "msedge";
+
 const base = process.argv[2] ?? "http://127.0.0.1:3157";
-const browser = await chromium.launch({ channel: "msedge", headless: true });
+const browser = await chromium.launch({ channel, headless: true });
 
 async function loginAs(email, password) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
