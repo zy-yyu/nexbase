@@ -169,6 +169,19 @@ export async function validateSessionToken(
   return row ? { userId: row.user_id, tenantId: row.tenant_id } : null;
 }
 
+/**
+ * 清理过期/已撤销的会话记录。
+ *
+ * 会话表每天都在长，不清理会一直膨胀；定时任务里每天跑一次即可。
+ */
+export async function pruneExpiredSessions(days = 7): Promise<number> {
+  const cutoff = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+  const result = await prisma.session.deleteMany({
+    where: { OR: [{ expiresAt: { lt: cutoff } }, { revokedAt: { lt: cutoff } }] },
+  });
+  return result.count;
+}
+
 export async function destroySession() {
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;

@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { headers } from "next/headers";
 
 export type ApiErrorCode =
   | "UNAUTHORIZED"
@@ -33,11 +32,3 @@ export function apiError(status: number, message: string, code?: ApiErrorCode): 
   );
 }
 
-/** 取本次请求的 ID（proxy.ts 注入），写进日志与错误响应便于对照 */
-export async function currentRequestId(): Promise<string | null> {
-  try {
-    return (await headers()).get("x-request-id");
-  } catch {
-    return null;
-  }
-}

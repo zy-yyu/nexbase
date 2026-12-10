@@ -32,10 +32,6 @@ export function readSmtpConfig(): SmtpConfig | null {
   };
 }
 
-export function smtpConfigured(): boolean {
-  return readSmtpConfig() !== null;
-}
-
 type Reply = { code: number; lines: string[] };
 
 /** 极简 SMTP 会话：只支持 EHLO / STARTTLS / AUTH LOGIN / MAIL / RCPT / DATA / QUIT */

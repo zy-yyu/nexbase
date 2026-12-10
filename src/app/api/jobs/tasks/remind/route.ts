@@ -2,6 +2,8 @@ import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { apiError } from "@/lib/http/api";
 import { runTaskReminders } from "@/lib/workflow/reminders";
+import { pruneLoginAttempts } from "@/lib/auth/login-attempt";
+import { pruneExpiredSessions } from "@/lib/auth/session";
 
 /**
  * 定时任务入口：扫描超时待办并催办。
@@ -21,7 +23,20 @@ export async function POST() {
   if (provided !== token) return apiError(401, "Unauthorized");
 
   const summary = await runTaskReminders();
-  return NextResponse.json({ ok: true, ...summary, at: new Date().toISOString() });
+
+  // 顺手清理历史流水，避免这两张表无限增长
+  const [prunedAttempts, prunedSessions] = await Promise.all([
+    pruneLoginAttempts(30),
+    pruneExpiredSessions(7),
+  ]);
+
+  return NextResponse.json({
+    ok: true,
+    ...summary,
+    prunedAttempts,
+    prunedSessions,
+    at: new Date().toISOString(),
+  });
 }
 
 export async function GET() {

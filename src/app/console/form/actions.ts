@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
+import { uniqueCode } from "@/lib/code/unique";
+import type { JsonImportResult } from "@/lib/import/result";
 import { getSession } from "@/lib/auth/session";
 import { formSchemaSchema } from "@/lib/form/schema";
 import { recordAudit } from "@/lib/audit";
@@ -76,13 +78,7 @@ export async function saveFormAction(input: SaveFormInput): Promise<SaveFormResu
   return { ok: true };
 }
 
-export type FormImportResult = {
-  ok: boolean;
-  error?: string;
-  code?: string;
-  name?: string;
-  renamed?: boolean;
-};
+export type FormImportResult = JsonImportResult;
 
 /** 导入表单定义 JSON；编码冲突自动加后缀，一律以草稿创建 */
 export async function importFormAction(text: string): Promise<FormImportResult> {
@@ -117,15 +113,9 @@ export async function importFormAction(text: string): Promise<FormImportResult> 
   const existing = await prisma.formDefinition.findMany({ where: { tenantId }, select: { code: true } });
   const taken = new Set(existing.map((row) => row.code));
 
-  let code = baseCode;
-  let renamed = false;
-  let suffix = 1;
-  while (taken.has(code)) {
-    code = `${baseCode}-copy${suffix === 1 ? "" : suffix}`;
-    renamed = true;
-    suffix += 1;
-    if (suffix > 50) return { ok: false, error: "同名表单太多，请先整理" };
-  }
+  const unique = uniqueCode(baseCode, taken, "表单");
+  if (!unique.ok) return { ok: false, error: unique.error };
+  const { code, renamed } = unique;
 
   const name = data.name.trim().slice(0, 60) || code;
 

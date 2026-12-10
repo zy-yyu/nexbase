@@ -1,6 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import type { SessionUser } from "./session";
+import { collectSubtree } from "@/lib/tree";
 
 export type ScopeLevel = "SELF" | "DEPARTMENT" | "DEPARTMENT_AND_CHILDREN" | "ALL";
 
@@ -41,23 +42,10 @@ export async function getDepartmentSubtreeIds(
     select: { id: true, parentId: true },
   });
 
-  const childrenOf = new Map<string, string[]>();
-  for (const department of all) {
-    if (!department.parentId) continue;
-    const list = childrenOf.get(department.parentId) ?? [];
-    list.push(department.id);
-    childrenOf.set(department.parentId, list);
-  }
-
-  const result: string[] = [];
-  const queue = [rootId];
-  while (queue.length > 0) {
-    const current = queue.shift() as string;
-    if (result.includes(current)) continue;
-    result.push(current);
-    queue.push(...(childrenOf.get(current) ?? []));
-  }
-  return result;
+  return collectSubtree(
+    all.map((row) => ({ id: row.id, parentId: row.parentId })),
+    rootId,
+  );
 }
 
 /**
