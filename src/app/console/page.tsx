@@ -17,7 +17,7 @@ const STATUS_LABEL: Record<string, string> = {
   RUNNING: "审批中",
   APPROVED: "已通过",
   REJECTED: "已驳回",
-  CANCELED: "已撤回",
+  CANCELED: "已撤销",
 };
 
 function StatCard({

@@ -18,7 +18,7 @@ export async function GET() {
     return NextResponse.json({
       status: "ok",
       database: "up",
-      version: process.env.npm_package_version ?? "0.1.0",
+      version: process.env.npm_package_version ?? "0.2.0",
       commit: process.env.APP_COMMIT?.slice(0, 7) ?? null,
       uptimeSeconds: Math.round(process.uptime()),
       latencyMs: Date.now() - startedAt,
