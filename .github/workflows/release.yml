@@ -67,6 +67,8 @@ jobs:
           context: .
           push: true
           tags: ${{ steps.tags.outputs.list }}
+          build-args: |
+            GIT_COMMIT=${{ github.sha }}
           # ACR 不接受 buildx 默认附加的 provenance / SBOM 清单，这里关掉
           provenance: false
           sbom: false

@@ -19,6 +19,7 @@ export async function GET() {
       status: "ok",
       database: "up",
       version: process.env.npm_package_version ?? "0.1.0",
+      commit: process.env.APP_COMMIT?.slice(0, 7) ?? null,
       uptimeSeconds: Math.round(process.uptime()),
       latencyMs: Date.now() - startedAt,
       requestId,
