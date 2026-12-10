@@ -143,6 +143,10 @@ jobs:
       - name: 设计器
         run: node scripts/e2e-designer.mjs http://127.0.0.1:3000
 
+      # 多租户：平台管理员开新租户，用新管理员登录
+      - name: 多租户
+        run: node scripts/e2e-tenants.mjs http://127.0.0.1:3000
+
       # 权限与访问边界：越权、跨租户隔离
       - name: 安全边界
         run: node scripts/e2e-security.mjs http://127.0.0.1:3000
