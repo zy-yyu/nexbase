@@ -21,7 +21,9 @@ ENV SKIP_TYPE_CHECK=1
 RUN pnpm config set registry https://registry.npmmirror.com
 RUN pnpm config set store-dir /pnpm/store
 
+# prisma/ 要在安装前就位：package.json 里的 postinstall 会执行 prisma generate
 COPY package.json pnpm-lock.yaml ./
+COPY prisma ./prisma
 RUN --mount=type=cache,target=/pnpm/store \
     pnpm install --frozen-lockfile --child-concurrency=1 --network-concurrency=4
 
