@@ -27,10 +27,6 @@ function readConfig(): S3Config | null {
   };
 }
 
-export function s3Configured(): boolean {
-  return readConfig() !== null;
-}
-
 /** 构造对象 URL：路径风格把桶放在路径里，虚拟主机风格放在域名里 */
 export function objectUrl(config: S3Config, key: string): string {
   const base = new URL(config.endpoint);

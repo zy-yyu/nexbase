@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { inputClass, labelClass } from "@/components/console/ui";
 import { saveWorkflowAction } from "./actions";
+import { APPROVAL_MODES, APPROVAL_MODE_LABEL } from "@/lib/workflow/assignees";
 import {
   CONDITION_OPS,
   nextNodeId,
@@ -286,9 +287,11 @@ export function WorkflowEditor({
                     onChange={(e) => setNode(node.id, { mode: e.target.value as NodeDraft["mode"] })}
                     aria-label="审批模式"
                   >
-                    <option value="single">单人审批</option>
-                    <option value="all">会签（全部通过）</option>
-                    <option value="any">或签（一人通过）</option>
+                    {APPROVAL_MODES.map((mode) => (
+                      <option key={mode} value={mode}>
+                        {APPROVAL_MODE_LABEL[mode]}
+                      </option>
+                    ))}
                   </select>
 
                   {node.assignees.map((assignee, index) => (

@@ -6,6 +6,7 @@ import { getSession } from "@/lib/auth/session";
 import { departmentInputSchema } from "@/lib/department/schema";
 import { orderByHierarchy, parseDepartmentImport } from "@/lib/department/import";
 import { recordAudit } from "@/lib/audit";
+import { collectSubtree } from "@/lib/tree";
 
 export type DepartmentResult = { ok: true } | { ok: false; error: string };
 
@@ -25,23 +26,10 @@ async function descendantIds(tenantId: string, rootId: string): Promise<string[]
     select: { id: true, parentId: true },
   });
 
-  const childrenOf = new Map<string, string[]>();
-  for (const row of all) {
-    if (!row.parentId) continue;
-    const list = childrenOf.get(row.parentId) ?? [];
-    list.push(row.id);
-    childrenOf.set(row.parentId, list);
-  }
-
-  const result: string[] = [];
-  const queue = [rootId];
-  while (queue.length > 0) {
-    const current = queue.shift() as string;
-    if (result.includes(current)) continue;
-    result.push(current);
-    queue.push(...(childrenOf.get(current) ?? []));
-  }
-  return result;
+  return collectSubtree(
+    all.map((row) => ({ id: row.id, parentId: row.parentId })),
+    rootId,
+  );
 }
 
 export async function saveDepartmentAction(input: unknown, id?: string): Promise<DepartmentResult> {

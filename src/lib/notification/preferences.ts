@@ -1,6 +1,5 @@
 import type { Prisma } from "@/generated/prisma/client";
-import { prisma } from "@/lib/db";
-import { NOTIFICATION_TYPES, resolveChoice, type ChannelChoice, type NotificationTypeKey } from "./types";
+import type { ChannelChoice, NotificationTypeKey } from "./types";
 
 export {
   DEFAULT_CHOICE,
@@ -10,14 +9,6 @@ export {
   type ChannelChoice,
   type NotificationTypeKey,
 } from "./types";
-
-export async function loadChoices(userId: string): Promise<ChannelChoice[]> {
-  const rows = await prisma.notificationPreference.findMany({
-    where: { userId },
-    select: { type: true, inApp: true, email: true },
-  });
-  return NOTIFICATION_TYPES.map((type) => resolveChoice(rows, type));
-}
 
 type Tx = Prisma.TransactionClient;
 

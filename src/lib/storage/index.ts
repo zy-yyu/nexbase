@@ -12,10 +12,6 @@ function storageDriver(): "local" | "s3" {
   return process.env.STORAGE_DRIVER?.trim() === "s3" ? "s3" : "local";
 }
 
-export function storageDriverName(): string {
-  return storageDriver();
-}
-
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 /** 允许上传的类型；宁可少放，也不要让可执行文件进来 */

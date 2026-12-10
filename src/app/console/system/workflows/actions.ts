@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
+import { uniqueCode } from "@/lib/code/unique";
+import type { JsonImportResult } from "@/lib/import/result";
 import { getSession } from "@/lib/auth/session";
 import { recordAudit } from "@/lib/audit";
 import { workflowSchemaSchema } from "@/lib/workflow/schema";
@@ -100,13 +102,7 @@ export async function saveWorkflowAction(input: SaveWorkflowInput, id?: string):
   return { ok: true };
 }
 
-export type WorkflowImportResult = {
-  ok: boolean;
-  error?: string;
-  code?: string;
-  name?: string;
-  renamed?: boolean;
-};
+export type WorkflowImportResult = JsonImportResult;
 
 /**
  * 导入流程定义 JSON（由导出功能产生）。
@@ -151,15 +147,9 @@ export async function importWorkflowAction(text: string): Promise<WorkflowImport
   });
   const taken = new Set(existing.map((row) => row.code));
 
-  let code = baseCode;
-  let renamed = false;
-  let suffix = 1;
-  while (taken.has(code)) {
-    code = `${baseCode}-copy${suffix === 1 ? "" : suffix}`;
-    renamed = true;
-    suffix += 1;
-    if (suffix > 50) return { ok: false, error: "同名流程太多，请先整理" };
-  }
+  const unique = uniqueCode(baseCode, taken, "流程");
+  if (!unique.ok) return { ok: false, error: unique.error };
+  const { code, renamed } = unique;
 
   const name = data.name.trim().slice(0, 60) || code;
 
