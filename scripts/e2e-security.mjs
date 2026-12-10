@@ -1,87 +1,100 @@
 import { chromium } from "playwright-core";
 
-const base = process.argv[2] ?? "http://127.0.0.1:3136";
-const resetToken = process.argv[3] ?? "";
+const base = process.argv[2] ?? "http://127.0.0.1:3176";
+const otherInstance = process.argv[3] ?? "";
 const browser = await chromium.launch({ channel: "msedge", headless: true });
 
-async function login(page, email, password) {
+let pass = 0;
+const failures = [];
+function check(ok, label, detail = "") {
+  if (ok) {
+    pass++;
+    console.log(`✓ ${label}${detail ? " — " + detail : ""}`);
+  } else {
+    failures.push(label + (detail ? " — " + detail : ""));
+    console.log(`✗ ${label}${detail ? " — " + detail : ""}`);
+  }
+}
+
+async function loginAs(email, password) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await context.newPage();
   await page.goto(base + "/login", { waitUntil: "domcontentloaded", timeout: 30000 });
   await page.fill("#email", email);
   await page.fill("#password", password);
   await page.click("button:has-text('登录')");
-  return page.waitForURL("**/console", { timeout: 20000 }).then(() => true).catch(() => false);
+  await page.waitForURL("**/console", { timeout: 30000 });
+  return page;
 }
 
-// 1. 账号安全页
-const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-await login(page, "teacher@demo.edu", "Teacher@123");
-await page.goto(base + "/console/settings/security", { waitUntil: "domcontentloaded" });
-await page.waitForTimeout(800);
+// ===== 未登录 =====
+{
+  const context = await browser.newContext();
+  const page = await context.newPage();
 
-const body = await page.locator("main").first().innerText();
-console.log("1) 安全页可见：", body.includes("修改密码") && body.includes("登录设备"));
-console.log("2) 显示本机标识：", body.includes("本机"));
+  await page.goto(base + "/console", { waitUntil: "domcontentloaded" });
+  check(page.url().includes("/login"), "未登录访问控制台被送去登录页", new URL(page.url()).pathname);
 
-// 2. 改密码
-const NEW_PASSWORD = "Teach@2026x";
-await page.fill('input[autocomplete="current-password"]', "Teacher@123");
-await page.fill('input[autocomplete="new-password"] >> nth=0', NEW_PASSWORD);
-await page.fill('input[autocomplete="new-password"] >> nth=1', NEW_PASSWORD);
-await page.click("button:has-text('修改密码')");
-await page.waitForTimeout(2500);
+  const api = await page.request.get(base + "/api/export/users");
+  check(api.status() === 401, "未登录调用导出接口返回 401", String(api.status()));
 
-const afterChange = await page.locator("main").first().innerText();
-console.log("3) 改密成功提示：", afterChange.includes("密码已修改"));
+  const health = await page.request.get(base + "/api/health");
+  check(health.status() === 200, "健康检查匿名可访问", String(health.status()));
 
-// 3. 新密码能登录
-const fresh = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-const okNew = await login(fresh, "teacher@demo.edu", NEW_PASSWORD);
-console.log("4) 新密码登录：", okNew ? "成功" : "失败");
+  const metrics = await page.request.get(base + "/api/metrics");
+  check([401, 404].includes(metrics.status()), "指标接口无 token 时不可读", String(metrics.status()));
 
-// 4. 演示密码本身违反现行策略（含邮箱前缀），改回去会被拒——验证策略确实生效
-await page.goto(base + "/console/settings/security", { waitUntil: "domcontentloaded" });
-await page.waitForTimeout(600);
-await page.fill('input[autocomplete="current-password"]', NEW_PASSWORD);
-await page.fill('input[autocomplete="new-password"] >> nth=0', "Teacher@123");
-await page.fill('input[autocomplete="new-password"] >> nth=1', "Teacher@123");
-await page.click("button:has-text('修改密码')");
-await page.waitForTimeout(2000);
-const policyText = await page.locator("main").first().innerText();
-console.log("5) 弱策略被拦截：", policyText.includes("邮箱") || policyText.includes("常见") || policyText.includes("简单"));
+  await context.close();
+}
 
-// 5. 忘记密码页
-const anon = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-await anon.goto(base + "/forgot-password", { waitUntil: "domcontentloaded" });
-await anon.fill("#email", "teacher@demo.edu");
-await anon.click("button:has-text('发送重置链接')");
-await anon.waitForTimeout(2500);
-const forgotText = await anon.locator("main").innerText();
-console.log("6) 忘记密码返回通用提示：", forgotText.includes("如果该邮箱已注册"));
+// ===== 学生（普通成员）=====
+{
+  const page = await loginAs("student@demo.edu", "Student@123");
 
-// 6. 已知令牌重置
-if (resetToken) {
-  await anon.goto(base + "/reset-password?token=" + resetToken, { waitUntil: "domcontentloaded" });
-  await anon.waitForTimeout(600);
-  const hasForm = (await anon.locator("#password").count()) > 0;
-  console.log("7) 有效令牌显示设置表单：", hasForm ? "是" : "否");
+  await page.goto(base + "/console/system", { waitUntil: "domcontentloaded" });
+  const body = (await page.locator("body").innerText()).slice(0, 500);
+  check(!body.includes("用户管理") && !body.includes("审计日志"), "学生进不了系统管理", new URL(page.url()).pathname);
 
-  if (hasForm) {
-    await anon.fill("#password", "Teach@2027y");
-    await anon.fill("#confirm", "Teach@2027y");
-    await anon.click("button:has-text('设置新密码')");
-    await anon.waitForURL("**/login**", { timeout: 20000 }).catch(() => null);
-    console.log("8) 重置后跳转登录页：", anon.url().includes("/login"));
+  const usersCsv = await page.request.get(base + "/api/export/users");
+  check(usersCsv.status() === 403, "学生导出用户数据被拒", String(usersCsv.status()));
 
-    const check = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-    const okReset = await login(check, "teacher@demo.edu", "Teach@2027y");
-    console.log("9) 重置后的新密码可登录：", okReset ? "成功" : "失败");
+  const auditCsv = await page.request.get(base + "/api/export/audit");
+  check(auditCsv.status() === 403, "学生导出审计日志被拒", String(auditCsv.status()));
 
-    // 令牌只能用一次
-    await anon.goto(base + "/reset-password?token=" + resetToken, { waitUntil: "domcontentloaded" });
-    await anon.waitForTimeout(500);
-    const reuseText = await anon.locator("main").innerText();
-    console.log("10) 令牌复用被拒：", reuseText.includes("已使用") || reuseText.includes("链接不可用"));
+  const instancesCsv = await page.request.get(base + "/api/export/instances");
+  check(instancesCsv.status() === 403, "学生导出全部申请被拒", String(instancesCsv.status()));
+
+  if (otherInstance) {
+    const res = await page.goto(base + `/console/workflow/${otherInstance}`, { waitUntil: "domcontentloaded" });
+    const text = (await page.locator("body").innerText()).slice(0, 800);
+    const leaked = /申请内容|审批记录|流转记录/.test(text);
+    check(!leaked, "学生看不到别人的申请详情", `状态 ${res.status()}`);
   }
+
+  await page.context().close();
 }
+
+// ===== 另一租户的管理员 =====
+{
+  const page = await loginAs("admin@qinglan.edu", "Qinglan@123");
+
+  if (otherInstance) {
+    const res = await page.goto(base + `/console/workflow/${otherInstance}`, { waitUntil: "domcontentloaded" });
+    const text = (await page.locator("body").innerText()).slice(0, 800);
+    const leaked = /申请内容|审批记录/.test(text);
+    check(!leaked, "跨租户按 id 访问申请无效", `状态 ${res.status()}`);
+  }
+
+  const usersCsv = await page.request.get(base + "/api/export/users");
+  const csv = await usersCsv.text();
+  const demoLeak = csv.includes("student@demo.edu") || csv.includes("teacher@demo.edu");
+  check(!demoLeak, "另一租户导出看不到 demo 租户的账号", `状态 ${usersCsv.status()}`);
+
+  await page.context().close();
+}
+
+console.log(`\n结果：${pass} 通过 / ${failures.length} 失败`);
+if (failures.length > 0) console.log(failures.join("\n"));
 
 await browser.close();
+process.exit(failures.length > 0 ? 1 : 0);

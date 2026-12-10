@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { prisma } from "@/lib/db";
 import { requireSession } from "@/lib/auth/session";
 import { CancelButton } from "./cancel-button";
+import { Pagination } from "@/components/console/ui";
 
 export const metadata: Metadata = {
   title: "我的申请",
@@ -16,14 +17,22 @@ const STATUS_LABEL: Record<string, string> = {
   CANCELED: "已撤销",
 };
 
-async function MyApplications() {
-  const session = await requireSession();
+const PAGE_SIZE = 20;
 
-  const instances = await prisma.workflowInstance.findMany({
-    where: { tenantId: session.tenant.id, initiatorId: session.user.id },
-    include: { definition: true },
-    orderBy: { startedAt: "desc" },
-  });
+async function MyApplications({ page }: { page: number }) {
+  const session = await requireSession();
+  const where = { tenantId: session.tenant.id, initiatorId: session.user.id };
+
+  const [total, instances] = await Promise.all([
+    prisma.workflowInstance.count({ where }),
+    prisma.workflowInstance.findMany({
+      where,
+      include: { definition: true },
+      orderBy: { startedAt: "desc" },
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+    }),
+  ]);
 
   const services = await prisma.serviceItem.findMany({
     where: { tenantId: session.tenant.id },
@@ -37,7 +46,7 @@ async function MyApplications() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight">我的申请</h1>
-          <p className="mt-1 text-sm text-muted">这里只显示你发起的流程。</p>
+          <p className="mt-1 text-sm text-muted">这里只显示你发起的流程（共 {total} 条）。</p>
         </div>
         <Link
           href="/console/hall"
@@ -86,14 +95,30 @@ async function MyApplications() {
           ))}
         </div>
       )}
+
+      {total > PAGE_SIZE ? (
+        <Pagination
+          page={page}
+          pageSize={PAGE_SIZE}
+          total={total}
+          basePath="/console/hall/mine"
+        />
+      ) : null}
     </div>
   );
 }
 
-export default function MyApplicationsPage() {
+export default async function MyApplicationsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
+  const params = await searchParams;
+  const page = Math.max(1, Number(params.page ?? "1") || 1);
+
   return (
     <Suspense fallback={<div className="h-64 animate-pulse rounded-xl bg-line/40" />}>
-      <MyApplications />
+      <MyApplications page={page} />
     </Suspense>
   );
 }

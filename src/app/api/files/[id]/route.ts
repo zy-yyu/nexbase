@@ -43,6 +43,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(attachment.filename)}`,
       "Cache-Control": "private, max-age=3600",
       "X-Content-Type-Options": "nosniff",
+      // 兜底：即使某个类型的文件被浏览器当成可执行内容，也禁止它跑脚本
+      "Content-Security-Policy": "default-src 'none'; sandbox",
     },
   });
 }
