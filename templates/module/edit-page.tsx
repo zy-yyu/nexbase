@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { prisma } from "@/lib/db";
 import { requireSession } from "@/lib/auth/session";
-import { __Model__Form } from "../form";
+import { __Model__Form } from "../__MOD__-form";
 
 export const metadata: Metadata = {
   title: "编辑__CN__",

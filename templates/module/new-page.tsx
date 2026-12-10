@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { __Model__Form } from "../form";
+import { __Model__Form } from "../__MOD__-form";
 
 export const metadata: Metadata = {
   title: "新建__CN__",
