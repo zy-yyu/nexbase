@@ -1,3 +1,5 @@
+import { loadServiceItemOptions } from "../options";
+import { PageHeader } from "@/components/console/ui";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -16,30 +18,11 @@ async function EditServiceItem({ id }: { id: string }) {
   const item = await prisma.serviceItem.findFirst({ where: { id, tenantId } });
   if (!item) notFound();
 
-  const [forms, workflows, existing] = await Promise.all([
-    prisma.formDefinition.findMany({
-      where: { tenantId },
-      orderBy: { createdAt: "asc" },
-      select: { code: true, name: true, status: true },
-    }),
-    prisma.workflowDefinition.findMany({
-      where: { tenantId },
-      orderBy: { createdAt: "asc" },
-      select: { code: true, name: true, status: true },
-    }),
-    prisma.serviceItem.findMany({ where: { tenantId }, select: { category: true } }),
-  ]);
-
-  const categories = [...new Set(existing.map((entry) => entry.category).filter(Boolean))] as string[];
+  const { forms, workflows, categories } = await loadServiceItemOptions(tenantId);
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">编辑事项</h1>
-        <p className="mt-1 text-sm text-muted">
-          {item.name}（{item.code}）
-        </p>
-      </div>
+      <PageHeader title="编辑事项" description={`${item.name}（${item.code}）`} />
       <ServiceItemForm
         forms={forms}
         workflows={workflows}

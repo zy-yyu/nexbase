@@ -2,7 +2,6 @@ import { z } from "zod";
 import { APPROVAL_MODES } from "./assignees";
 
 export const NODE_TYPES = ["start", "approval", "end"] as const;
-export type NodeType = (typeof NODE_TYPES)[number];
 
 const assigneeSchema = z.object({
   type: z.enum(["user", "role"]),

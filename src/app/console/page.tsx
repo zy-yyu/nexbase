@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/console/ui";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -209,28 +210,26 @@ async function Dashboard() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">工作台</h1>
-          <p className="mt-1 text-sm text-muted">
-            欢迎回来，{session.user.name}。数据来自你可见的范围{allowed ? "（本部门及下级）" : "（全租户）"}。
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Link
-            href="/console/hall"
-            className="rounded-lg border border-line px-4 py-2 text-sm text-muted transition-colors hover:bg-surface hover:text-foreground"
-          >
-            去办事大厅
-          </Link>
-          <Link
-            href="/console/workflow"
-            className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-strong"
-          >
-            处理待办
-          </Link>
-        </div>
-      </div>
+      <PageHeader
+        title="工作台"
+        description={`欢迎回来，${session.user.name}。数据来自你可见的范围${allowed ? "（本部门及下级）" : "（全租户）"}。`}
+        actions={
+          <>
+            <Link
+              href="/console/hall"
+              className="rounded-lg border border-line px-4 py-2 text-sm text-muted transition-colors hover:bg-surface hover:text-foreground"
+            >
+              去办事大厅
+            </Link>
+            <Link
+              href="/console/workflow"
+              className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-strong"
+            >
+              处理待办
+            </Link>
+          </>
+        }
+      />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard

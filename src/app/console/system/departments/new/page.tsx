@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/auth/session";
 import { buildDepartmentTree } from "@/lib/department/schema";
-import { ListSkeleton } from "@/components/console/ui";
+import { ListSkeleton, PageHeader } from "@/components/console/ui";
 import { DepartmentForm } from "../department-form";
 
 export const metadata: Metadata = {
@@ -26,10 +26,7 @@ async function NewDepartment() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">新建部门</h1>
-        <p className="mt-1 text-sm text-muted">编码创建后不可修改，用于程序内引用。</p>
-      </div>
+      <PageHeader title="新建部门" description="编码创建后不可修改，用于程序内引用。" />
       <DepartmentForm options={options} />
     </div>
   );
