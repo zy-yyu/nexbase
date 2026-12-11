@@ -18,14 +18,14 @@ export async function createDictionaryAction(formData: FormData): Promise<void> 
   const name = String(formData.get("name") ?? "").trim();
   const description = String(formData.get("description") ?? "").trim();
 
-  if (!CODE_RE.test(code)) redirect("/console/system/dictionaries?error=编码需为小写字母开头，可含数字与短横线");
-  if (!name) redirect("/console/system/dictionaries?error=名称不能为空");
+  if (!CODE_RE.test(code)) redirect(`/console/system/dictionaries?error=${encodeURIComponent("编码需为小写字母开头，可含数字与短横线")}`);
+  if (!name) redirect(`/console/system/dictionaries?error=${encodeURIComponent("名称不能为空")}`);
 
   const exists = await prisma.dictionary.findUnique({
     where: { tenantId_code: { tenantId: session.tenant.id, code } },
     select: { id: true },
   });
-  if (exists) redirect(`/console/system/dictionaries?error=编码 ${code} 已存在`);
+  if (exists) redirect(`/console/system/dictionaries?error=${encodeURIComponent(`编码 ${code} 已存在`)}`);
 
   const created = await prisma.dictionary.create({
     data: {
@@ -55,18 +55,18 @@ export async function saveDictionaryItemsAction(formData: FormData): Promise<voi
 
   const id = String(formData.get("id") ?? "");
   const lines = String(formData.get("items") ?? "");
-  if (!id) redirect("/console/system/dictionaries?error=缺少字典 id");
+  if (!id) redirect(`/console/system/dictionaries?error=${encodeURIComponent("缺少字典 id")}`);
 
   const dictionary = await prisma.dictionary.findFirst({
     where: { id, tenantId: session.tenant.id },
     select: { id: true, code: true },
   });
-  if (!dictionary) redirect("/console/system/dictionaries?error=字典不存在");
+  if (!dictionary) redirect(`/console/system/dictionaries?error=${encodeURIComponent("字典不存在")}`);
 
   const items = parseItemLines(lines);
   const values = new Set(items.map((item) => item.value));
   if (values.size !== items.length) {
-    redirect(`/console/system/dictionaries/${id}?error=存在重复的值`);
+    redirect(`/console/system/dictionaries/${id}?error=${encodeURIComponent(`存在重复的值`)}`);
   }
 
   await prisma.$transaction([
@@ -101,7 +101,7 @@ export async function deleteDictionaryAction(formData: FormData): Promise<void> 
     where: { id, tenantId: session.tenant.id },
     select: { code: true },
   });
-  if (!dictionary) redirect("/console/system/dictionaries?error=字典不存在");
+  if (!dictionary) redirect(`/console/system/dictionaries?error=${encodeURIComponent("字典不存在")}`);
 
   await prisma.dictionary.delete({ where: { id } });
 
