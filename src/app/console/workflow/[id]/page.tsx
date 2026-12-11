@@ -1,3 +1,4 @@
+import { formatDateTime } from "@/lib/format/date";
 import { STATUS_LABEL } from "@/lib/workflow/status";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -29,13 +30,6 @@ function formatValue(value: unknown): string {
   return String(value);
 }
 
-function formatTime(date: Date): string {
-  return new Intl.DateTimeFormat("zh-CN", {
-    dateStyle: "short",
-    timeStyle: "short",
-    timeZone: "Asia/Shanghai",
-  }).format(date);
-}
 
 async function InstanceDetail({ id }: { id: string }) {
   const session = await requireSession();
@@ -191,7 +185,7 @@ async function InstanceDetail({ id }: { id: string }) {
           <div>
             <h1 className="text-base font-semibold">{instance.definition.name}</h1>
             <p className="mt-1 text-xs text-muted">
-              发起人 {instance.initiator.name} · {formatTime(instance.startedAt)} · 定义版本 v
+              发起人 {instance.initiator.name} · {formatDateTime(instance.startedAt)} · 定义版本 v
               {instance.definitionVersion}
             </p>
           </div>
@@ -295,7 +289,7 @@ async function InstanceDetail({ id }: { id: string }) {
                     {log.nodeName ? <span className="text-muted"> · {log.nodeName}</span> : null}
                   </p>
                   <p className="mt-0.5 text-xs text-muted">
-                    {log.actor?.name ?? "系统"} · {formatTime(log.createdAt)}
+                    {log.actor?.name ?? "系统"} · {formatDateTime(log.createdAt)}
                     {log.comment ? ` · ${log.comment}` : ""}
                   </p>
                 </div>

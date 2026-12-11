@@ -1,3 +1,4 @@
+import { formatDateTime } from "@/lib/format/date";
 import { STATUS_LABEL } from "@/lib/workflow/status";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -70,11 +71,7 @@ async function MyApplications({ page }: { page: number }) {
                   {nameOf(instance.formCode, instance.definition.code) ?? instance.definition.name}
                 </p>
                 <p className="mt-0.5 font-mono text-xs text-muted">
-                  {new Intl.DateTimeFormat("zh-CN", {
-                    dateStyle: "short",
-                    timeStyle: "short",
-                    timeZone: "Asia/Shanghai",
-                  }).format(instance.startedAt)}
+                  {formatDateTime(instance.startedAt)}
                 </p>
               </Link>
               <span
