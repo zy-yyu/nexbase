@@ -5,14 +5,12 @@ import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/auth/session";
 import { scopedUserIds } from "@/lib/auth/scope";
 import { AUDIT_LABELS, type AuditAction } from "@/lib/audit";
-import { EmptyState, PageHeader } from "@/components/console/ui";
+import { EmptyState, PageHeader, fieldClass as inputClass } from "@/components/console/ui";
 
 export const metadata: Metadata = {
   title: "审计日志",
 };
 
-const inputClass =
-  "rounded-lg border border-line bg-background px-3 py-2 text-sm outline-none transition-colors focus:border-brand/60";
 
 const ACTION_OPTIONS = Object.entries(AUDIT_LABELS) as [AuditAction, string][];
 

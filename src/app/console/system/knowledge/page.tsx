@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/auth/session";
-import { PageHeader } from "@/components/console/ui";
+import { PageHeader, fieldClass as inputClass } from "@/components/console/ui";
 import { formatDateTime } from "@/lib/format/date";
 import { deleteKnowledgeDocumentAction, saveKnowledgeDocumentAction } from "./actions";
 
@@ -11,8 +11,6 @@ export const metadata: Metadata = {
   title: "知识库",
 };
 
-const inputClass =
-  "w-full rounded-lg border border-line bg-background px-3 py-2 text-sm outline-none transition-colors focus:border-brand/60";
 
 async function KnowledgeBase({
   ok,

@@ -1,5 +1,6 @@
 "use client";
 
+import { fieldClass as inputClass } from "@/components/console/ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -29,8 +30,6 @@ const EMPTY: UserDraft = {
   status: "ACTIVE",
 };
 
-const inputClass =
-  "w-full rounded-lg border border-line bg-background px-3 py-2 text-sm outline-none transition-colors focus:border-brand/60";
 const labelClass = "mb-1.5 block text-xs font-medium text-muted";
 
 export function UserForm({
