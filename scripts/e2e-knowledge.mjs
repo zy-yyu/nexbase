@@ -62,9 +62,11 @@ if (await row.count()) {
   await row.click();
   await page.waitForTimeout(2000);
 }
-const afterDelete = (await page.locator("#main-content").innerText()).replace(/\s+/g, " ");
-check(!afterDelete.includes(title), "删除后列表不再出现");
+// 只看「已入库文档」区块：页面上方还会显示「已删除《标题》」的提示，正文里必然含标题
+const docsSection = page.locator("section").filter({ hasText: "已入库文档" });
+const afterDelete = (await docsSection.innerText()).replace(/\s+/g, " ");
 
+check(!afterDelete.includes(title), "删除后列表不再出现");
 console.log(`\n结果：${pass} 通过 / ${failures.length} 失败`);
 if (failures.length) console.log(failures.join("\n"));
 await browser.close();
