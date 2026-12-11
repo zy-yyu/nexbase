@@ -33,6 +33,7 @@ const routes = [
   ["/console/system/workflows", "流程设计"],
   ["/console/system/service-items", "事项目录"],
   ["/console/system/dictionaries", "数据字典"],
+  ["/console/system/knowledge", "知识库"],
   ["/console/system/import-config", "配置搬迁"],
   ["/console/system/audit", "审计日志"],
   ["/console/system/integrity", "数据自检"],
