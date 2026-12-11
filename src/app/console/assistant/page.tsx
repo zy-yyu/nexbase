@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/console/ui";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { requireSession } from "@/lib/auth/session";
@@ -12,12 +13,7 @@ async function AssistantContent() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">智能助手</h1>
-        <p className="mt-1 text-sm text-muted">
-          回答来自本校制度文件，每条结论都附依据段落。没有配置模型时自动降级为抽取式回答，不会编造。
-        </p>
-      </div>
+      <PageHeader title="智能助手" description="回答来自本校制度文件，每条结论都附依据段落。没有配置模型时自动降级为抽取式回答，不会编造。" />
       <AssistantPanel />
     </div>
   );

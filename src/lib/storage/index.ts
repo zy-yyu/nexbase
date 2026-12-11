@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { getObject, objectExists, putObject } from "./s3";
+import { getObject, putObject } from "./s3";
 
 /**
  * 存储驱动：
@@ -75,16 +75,6 @@ export async function readUpload(storageKey: string): Promise<Buffer> {
   return readFile(path.join(uploadRoot(), storageKey));
 }
 
-export async function uploadExists(storageKey: string): Promise<boolean> {
-  if (!isSafeKey(storageKey)) return false;
-  if (storageDriver() === "s3") return objectExists(storageKey);
-  try {
-    const info = await stat(path.join(uploadRoot(), storageKey));
-    return info.isFile();
-  } catch {
-    return false;
-  }
-}
 
 /** 把用户上传的文件名收敛成安全的形式，仅用于展示与下载头 */
 export function sanitizeFilename(name: string): string {

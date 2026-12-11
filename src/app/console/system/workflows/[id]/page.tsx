@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/auth/session";
-import { ListSkeleton } from "@/components/console/ui";
+import { ListSkeleton, PageHeader } from "@/components/console/ui";
 import { WorkflowEditor } from "../workflow-editor";
 import { fromWorkflowSchema } from "../builder";
 import { loadEditorContext } from "../context";
@@ -40,12 +40,7 @@ async function EditWorkflow({ id }: { id: string }) {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">编辑流程</h1>
-        <p className="mt-1 text-sm text-muted">
-          {flow.name}（{flow.code}）· 当前 v{flow.version}
-        </p>
-      </div>
+      <PageHeader title="编辑流程" description={`${flow.name}（${flow.code}）· 当前 v${flow.version}`} />
       {diagram ? (
         <section className="space-y-2">
           <h2 className="text-sm font-semibold">流程结构</h2>

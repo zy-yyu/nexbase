@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/console/ui";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { prisma } from "@/lib/db";
@@ -19,10 +20,7 @@ async function NewUser() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">新建账号</h1>
-        <p className="mt-1 text-sm text-muted">创建后立即可以登录，无需等待激活。</p>
-      </div>
+      <PageHeader title="新建账号" description="创建后立即可以登录，无需等待激活。" />
       <UserForm roles={roles} departments={departments} />
     </div>
   );

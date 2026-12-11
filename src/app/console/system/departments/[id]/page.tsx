@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/auth/session";
 import { buildDepartmentTree } from "@/lib/department/schema";
 import { getDepartmentSubtreeIds } from "@/lib/auth/scope";
-import { ListSkeleton } from "@/components/console/ui";
+import { ListSkeleton, PageHeader } from "@/components/console/ui";
 import { DepartmentForm } from "../department-form";
 
 export const metadata: Metadata = {
@@ -35,10 +35,7 @@ async function EditDepartment({ id }: { id: string }) {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">编辑部门</h1>
-        <p className="mt-1 text-sm text-muted">{department.name}（{department.code}）</p>
-      </div>
+      <PageHeader title="编辑部门" description="{department.name}（{department.code}）" />
       <DepartmentForm
         options={options}
         initial={{

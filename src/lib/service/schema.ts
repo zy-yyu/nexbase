@@ -16,5 +16,4 @@ export const serviceItemInputSchema = z.object({
   sort: z.number().int().min(0, "排序不能为负").max(9999, "排序最大 9999"),
   status: z.enum(["ACTIVE", "INACTIVE"]),
 });
-
-export type ServiceItemInput = z.infer<typeof serviceItemInputSchema>;
+

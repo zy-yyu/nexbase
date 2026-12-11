@@ -11,8 +11,6 @@ export const departmentInputSchema = z.object({
   sort: z.coerce.number().int().min(0).max(9999).default(0),
 });
 
-export type DepartmentInput = z.infer<typeof departmentInputSchema>;
-
 /** 把扁平部门列表组装成带层级的顺序，便于列表展示 */
 export function buildDepartmentTree<T extends { id: string; parentId: string | null }>(
   rows: T[],

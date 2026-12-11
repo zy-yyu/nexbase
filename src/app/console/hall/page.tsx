@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/console/ui";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -24,18 +25,18 @@ async function ServiceDirectory() {
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">办事大厅</h1>
-          <p className="mt-1 text-sm text-muted">选择一个事项，填写表单后自动进入审批流程。</p>
-        </div>
-        <Link
-          href="/console/hall/mine"
-          className="rounded-lg border border-line px-4 py-2 text-sm text-muted transition-colors hover:bg-surface hover:text-foreground"
-        >
-          我的申请
-        </Link>
-      </div>
+      <PageHeader
+        title="办事大厅"
+        description="选择一个事项，填写表单后自动进入审批流程。"
+        actions={
+          <Link
+            href="/console/hall/mine"
+            className="rounded-lg border border-line px-4 py-2 text-sm text-muted transition-colors hover:bg-surface hover:text-foreground"
+          >
+            我的申请
+          </Link>
+        }
+      />
 
       {services.length === 0 ? (
         <div className="rounded-xl border border-dashed border-line p-10 text-center text-sm text-muted">

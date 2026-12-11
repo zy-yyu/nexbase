@@ -1,14 +1,5 @@
 /** 分析页用到的纯计算，便于单测 */
 
-export type DefinitionStat = {
-  name: string;
-  started: number;
-  approved: number;
-  rejected: number;
-  running: number;
-  avgHours: number | null;
-};
-
 /** 通过率：已办结里通过的比例，没有办结记录时返回 null */
 export function approvalRate(stat: { approved: number; rejected: number }): number | null {
   const finished = stat.approved + stat.rejected;

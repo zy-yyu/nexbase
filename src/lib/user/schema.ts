@@ -15,8 +15,6 @@ export const userInputSchema = z.object({
   status: z.enum(["ACTIVE", "DISABLED"]),
 });
 
-export type UserInput = z.infer<typeof userInputSchema>;
-
 /** 新建时必须给密码；编辑时留空表示不改。强度规则与重置密码共用 */
 export function validatePassword(
   password: string | undefined,

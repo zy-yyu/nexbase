@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/console/ui";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { requirePermission } from "@/lib/auth/session";
@@ -12,10 +13,7 @@ async function ImportPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">导入表单</h1>
-        <p className="mt-1 text-sm text-muted">粘贴从其他环境导出的表单 JSON。导入后是草稿。</p>
-      </div>
+      <PageHeader title="导入表单" description="粘贴从其他环境导出的表单 JSON。导入后是草稿。" />
       <FormImportForm />
     </div>
   );

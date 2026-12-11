@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/console/ui";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -110,10 +111,7 @@ async function ServiceForm({ code }: { code: string }) {
         <span className="font-mono text-xs text-muted">{service.code}</span>
       </div>
 
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">{service.name}</h1>
-        <p className="mt-1 text-sm text-muted">{service.description}</p>
-      </div>
+      <PageHeader title={service.name} description={service.description ?? undefined} />
 
       {chain.length > 0 ? (
         <section className="rounded-xl border border-line bg-background px-5 py-4">

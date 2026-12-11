@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/console/ui";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -26,10 +27,7 @@ async function EditUser({ id }: { id: string }) {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">编辑账号</h1>
-        <p className="mt-1 text-sm text-muted">{user.email}</p>
-      </div>
+      <PageHeader title="编辑账号" description="{user.email}" />
       <UserForm
         roles={roles}
         departments={departments}

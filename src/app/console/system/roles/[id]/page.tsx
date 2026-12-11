@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/console/ui";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -26,12 +27,7 @@ async function EditRolePermissions({ id }: { id: string }) {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">配置角色权限</h1>
-        <p className="mt-1 text-sm text-muted">
-          {role.name}（{role.code}）
-        </p>
-      </div>
+      <PageHeader title="配置角色权限" description={`${role.name}（${role.code}）`} />
       <RolePermissionForm
         roleId={role.id}
         roleName={role.name}

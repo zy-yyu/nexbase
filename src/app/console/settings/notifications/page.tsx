@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/console/ui";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { requireSession } from "@/lib/auth/session";
@@ -24,10 +25,7 @@ async function NotificationSettings() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">通知设置</h1>
-        <p className="mt-1 text-sm text-muted">决定哪些消息打扰你——按类型分别控制站内信与邮件。</p>
-      </div>
+      <PageHeader title="通知设置" description="决定哪些消息打扰你——按类型分别控制站内信与邮件。" />
 
       <section className="rounded-xl border border-line bg-background p-6">
         <h2 className="text-sm font-semibold">提醒方式</h2>
