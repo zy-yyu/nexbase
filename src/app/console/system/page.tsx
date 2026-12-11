@@ -12,11 +12,12 @@ export const metadata: Metadata = {
 async function SystemOverview() {
   const session = await requirePermission("system");
 
-  const [services, forms, workflows, users] = await Promise.all([
+  const [services, forms, workflows, users, knowledge] = await Promise.all([
     prisma.serviceItem.count({ where: { tenantId: session.tenant.id } }),
     prisma.formDefinition.count({ where: { tenantId: session.tenant.id } }),
     prisma.workflowDefinition.count({ where: { tenantId: session.tenant.id } }),
     prisma.user.count({ where: { tenantId: session.tenant.id } }),
+    prisma.knowledgeDocument.count({ where: { tenantId: session.tenant.id } }),
   ]);
 
   const cards = [
@@ -60,6 +61,13 @@ async function SystemOverview() {
       title: "数据字典",
       desc: "把请假类型、经费科目这类选项集中维护，多个表单复用同一份，改一处全生效。",
       stat: "表单选项复用",
+      ready: true,
+    },
+    {
+      href: "/console/system/knowledge",
+      title: "知识库",
+      desc: "贴入制度原文，助手按段落引用作答；检索不到时它直说不知道。",
+      stat: `${knowledge} 篇文档`,
       ready: true,
     },
     {

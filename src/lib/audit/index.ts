@@ -31,7 +31,9 @@ export type AuditAction =
   | "WORKFLOW_CANCEL"
   | "WORKFLOW_TRANSFER"
   | "WORKFLOW_APPROVE"
-  | "WORKFLOW_REJECT";
+| "WORKFLOW_REJECT"
+| "KNOWLEDGE_SAVE"
+| "KNOWLEDGE_DELETE";
 
 export type AuditInput = {
   tenantId: string;
@@ -98,4 +100,6 @@ export const AUDIT_LABELS: Record<AuditAction, string> = {
   WORKFLOW_TRANSFER: "转办待办",
   WORKFLOW_APPROVE: "审批同意",
   WORKFLOW_REJECT: "审批驳回",
+  KNOWLEDGE_SAVE: "维护知识库",
+  KNOWLEDGE_DELETE: "删除知识文档",
 };
