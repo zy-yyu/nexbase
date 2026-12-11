@@ -4,13 +4,7 @@ import { apiError } from "@/lib/http/api";
 import { csvResponse, toCsv } from "@/lib/export/csv";
 import { recordAudit } from "@/lib/audit";
 import { formSchemaSchema } from "@/lib/form/schema";
-
-const STATUS_LABEL: Record<string, string> = {
-  RUNNING: "进行中",
-  APPROVED: "已通过",
-  REJECTED: "已驳回",
-  CANCELED: "已撤销",
-};
+import { STATUS_LABEL } from "@/lib/workflow/status";
 
 /**
  * 导出申请数据。

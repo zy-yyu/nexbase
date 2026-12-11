@@ -1,5 +1,6 @@
 "use server";
 
+import { parseJsonText } from "@/lib/json/parse";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth/session";
@@ -23,12 +24,9 @@ export async function importConfigBundleAction(text: string): Promise<ImportConf
   if (!session) return { ok: false, error: "登录已失效，请重新登录" };
   if (!session.permissions.includes("system")) return { ok: false, error: "没有系统管理权限" };
 
-  let payload: unknown;
-  try {
-    payload = JSON.parse(text);
-  } catch {
-    return { ok: false, error: "不是合法的 JSON" };
-  }
+  const parsedJson = parseJsonText(text);
+  if (!parsedJson.ok) return { ok: false, error: "不是合法的 JSON" };
+  const payload = parsedJson.value;
 
   const parsed = configBundleSchema.safeParse(payload);
   if (!parsed.success) {

@@ -1,23 +1,14 @@
 "use server";
 
+import { requireSystemAdmin } from "@/lib/auth/guards";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
-import { getSession } from "@/lib/auth/session";
 import { departmentInputSchema } from "@/lib/department/schema";
 import { orderByHierarchy, parseDepartmentImport } from "@/lib/department/import";
 import { recordAudit } from "@/lib/audit";
 import { collectSubtree } from "@/lib/tree";
 
 export type DepartmentResult = { ok: true } | { ok: false; error: string };
-
-async function guard() {
-  const session = await getSession();
-  if (!session) return { session: null, error: "登录已失效，请重新登录" as const };
-  if (!session.permissions.includes("system")) {
-    return { session: null, error: "没有系统管理权限" as const };
-  }
-  return { session, error: null };
-}
 
 /** 收集某部门的全部下级 id，用于阻止把部门挂到自己的子孙下面 */
 async function descendantIds(tenantId: string, rootId: string): Promise<string[]> {
@@ -33,7 +24,7 @@ async function descendantIds(tenantId: string, rootId: string): Promise<string[]
 }
 
 export async function saveDepartmentAction(input: unknown, id?: string): Promise<DepartmentResult> {
-  const check = await guard();
+  const check = await requireSystemAdmin();
   if (!check.session) return { ok: false, error: check.error };
 
   const parsed = departmentInputSchema.safeParse(input);
@@ -102,7 +93,7 @@ export async function saveDepartmentAction(input: unknown, id?: string): Promise
 }
 
 export async function deleteDepartmentAction(id: string): Promise<DepartmentResult> {
-  const check = await guard();
+  const check = await requireSystemAdmin();
   if (!check.session) return { ok: false, error: check.error };
 
   const tenantId = check.session.tenant.id;
@@ -148,7 +139,7 @@ export type ImportSummary = {
  * 因为一行写错就整体失败反而更难用。
  */
 export async function importDepartmentsAction(text: string): Promise<ImportSummary> {
-  const check = await guard();
+  const check = await requireSystemAdmin();
   const empty = { created: [], skipped: [], failed: [] };
   if (!check.session) return { ok: false, error: check.error, ...empty };
 
