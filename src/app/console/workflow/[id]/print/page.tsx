@@ -1,3 +1,4 @@
+import { formatDateTime } from "@/lib/format/date";
 import { STATUS_LABEL } from "@/lib/workflow/status";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -12,13 +13,6 @@ export const metadata: Metadata = {
   title: "打印申请单",
 };
 
-function formatTime(date: Date): string {
-  return new Intl.DateTimeFormat("zh-CN", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    hour12: false,
-  }).format(date);
-}
 
 async function PrintView({ id }: { id: string }) {
   const session = await requireSession();
@@ -103,7 +97,7 @@ async function PrintView({ id }: { id: string }) {
           </tr>
           <tr>
             <th className="border border-neutral-300 bg-neutral-50 px-3 py-2 text-left font-medium">发起时间</th>
-            <td className="border border-neutral-300 px-3 py-2">{formatTime(instance.startedAt)}</td>
+            <td className="border border-neutral-300 px-3 py-2">{formatDateTime(instance.startedAt, "long")}</td>
             <th className="border border-neutral-300 bg-neutral-50 px-3 py-2 text-left font-medium">状态</th>
             <td className="border border-neutral-300 px-3 py-2">
               {STATUS_LABEL[instance.status] ?? instance.status}
@@ -147,7 +141,7 @@ async function PrintView({ id }: { id: string }) {
             instance.tasks.map((task) => (
               <tr key={task.id}>
                 <td className="border border-neutral-300 px-3 py-2">
-                  {task.completedAt ? formatTime(task.completedAt) : "—"}
+                  {task.completedAt ? formatDateTime(task.completedAt, "long") : "—"}
                 </td>
                 <td className="border border-neutral-300 px-3 py-2">{task.nodeName}</td>
                 <td className="border border-neutral-300 px-3 py-2">{task.assignee.name}</td>
@@ -163,7 +157,7 @@ async function PrintView({ id }: { id: string }) {
 
       <footer className="mt-8 flex justify-between text-xs text-neutral-500">
         <span>申请编号：{instance.id}</span>
-        <span>打印时间：{formatTime(new Date())}</span>
+        <span>打印时间：{formatDateTime(new Date(), "long")}</span>
       </footer>
     </div>
   );

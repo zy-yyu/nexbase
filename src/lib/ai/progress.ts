@@ -1,5 +1,6 @@
 /** 「我的申请到哪了」这类问题的识别与回答 */
 
+import { formatDate } from "@/lib/format/date";
 import { STATUS_LABEL } from "@/lib/workflow/status";
 
 const INTENT_PATTERNS = [
@@ -24,9 +25,6 @@ export type ProgressItem = {
 };
 
 
-function formatDate(date: Date): string {
-  return new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium" }).format(date);
-}
 
 /** 把最近的申请拼成一段人话 */
 export function buildProgressAnswer(items: ProgressItem[]): string {
