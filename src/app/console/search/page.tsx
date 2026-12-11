@@ -4,16 +4,10 @@ import { Suspense } from "react";
 import { prisma } from "@/lib/db";
 import { requireSession } from "@/lib/auth/session";
 import { PageHeader } from "@/components/console/ui";
+import { STATUS_LABEL } from "@/lib/workflow/status";
 
 export const metadata: Metadata = {
   title: "搜索",
-};
-
-const STATUS_LABEL: Record<string, string> = {
-  RUNNING: "进行中",
-  APPROVED: "已通过",
-  REJECTED: "已驳回",
-  CANCELED: "已撤销",
 };
 
 async function SearchResults({ q }: { q: string }) {

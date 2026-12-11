@@ -1,23 +1,10 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { useRowAction } from "@/components/console/use-row-action";
 import { deleteWorkflowAction, setWorkflowStatusAction } from "./actions";
 
 export function WorkflowRowActions({ id, status }: { id: string; status: "DRAFT" | "PUBLISHED" | "ARCHIVED" }) {
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
-
-  function run(task: () => Promise<{ ok: boolean; error?: string }>) {
-    startTransition(async () => {
-      const result = await task();
-      if (!result.ok) {
-        window.alert(result.error ?? "操作失败");
-        return;
-      }
-      router.refresh();
-    });
-  }
+  const { pending, run } = useRowAction();
 
   return (
     <div className="flex items-center gap-3 text-xs">

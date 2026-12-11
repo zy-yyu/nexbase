@@ -1,10 +1,10 @@
 "use server";
 
+import { requireSystemAdmin } from "@/lib/auth/guards";
 import { hash } from "bcryptjs";
 import { scopedUserIds } from "@/lib/auth/scope";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
-import { getSession } from "@/lib/auth/session";
 import { userInputSchema, validatePassword } from "@/lib/user/schema";
 import { generatePassword, parseUserImport } from "@/lib/user/import";
 import { checkPasswordStrength } from "@/lib/auth/password";
@@ -17,7 +17,7 @@ export type UserResult = { ok: true } | { ok: false; error: string };
  * 停用会立即撤销该用户的全部会话；自己的账号不允许批量操作，避免把自己锁在外面。
  */
 export async function bulkSetUserStatusAction(formData: FormData): Promise<void> {
-  const guard = await assertSystemAdmin();
+  const guard = await requireSystemAdmin();
   if (!guard.session) return;
 
   const ids = formData.getAll("ids").map(String).filter(Boolean);
@@ -69,15 +69,6 @@ export async function bulkSetUserStatusAction(formData: FormData): Promise<void>
   revalidatePath("/console/system/users");
 }
 
-async function assertSystemAdmin() {
-  const session = await getSession();
-  if (!session) return { session: null, error: "登录已失效，请重新登录" as const };
-  if (!session.permissions.includes("system")) {
-    return { session: null, error: "没有系统管理权限" as const };
-  }
-  return { session, error: null };
-}
-
 async function resolveRoleIds(tenantId: string, roleCodes: string[]): Promise<string[]> {
   const roles = await prisma.role.findMany({
     where: { tenantId, code: { in: roleCodes } },
@@ -93,7 +84,7 @@ async function resolveRoleIds(tenantId: string, roleCodes: string[]): Promise<st
 
 /** 新建（id 为空）或编辑用户 */
 export async function saveUserAction(input: unknown, id?: string): Promise<UserResult> {
-  const guard = await assertSystemAdmin();
+  const guard = await requireSystemAdmin();
   if (!guard.session) return { ok: false, error: guard.error };
 
   const parsed = userInputSchema.safeParse(input);
@@ -197,7 +188,7 @@ export type UserImportSummary = {
  * 初始密码：行内提供则用它（会校验强度），否则生成随机密码并在结果里明文返回一次。
  */
 export async function importUsersAction(text: string): Promise<UserImportSummary> {
-  const guard = await assertSystemAdmin();
+  const guard = await requireSystemAdmin();
   const empty = { created: [], skipped: [], failed: [] };
   if (!guard.session) return { ok: false, error: guard.error, ...empty };
 
@@ -297,7 +288,7 @@ export async function importUsersAction(text: string): Promise<UserImportSummary
 
 /** 启用或停用账号；停用会立即撤销该用户的全部会话 */
 export async function toggleUserStatusAction(id: string): Promise<UserResult> {
-  const guard = await assertSystemAdmin();
+  const guard = await requireSystemAdmin();
   if (!guard.session) return { ok: false, error: guard.error };
 
   const user = await prisma.user.findFirst({

@@ -1,25 +1,17 @@
 "use server";
 
+import { parseJsonText } from "@/lib/json/parse";
+import { requireSystemAdmin } from "@/lib/auth/guards";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { uniqueCode } from "@/lib/code/unique";
 import type { JsonImportResult } from "@/lib/import/result";
-import { getSession } from "@/lib/auth/session";
 import { recordAudit } from "@/lib/audit";
 import { workflowSchemaSchema } from "@/lib/workflow/schema";
 
 export type WorkflowResult = { ok: true } | { ok: false; error: string };
 
 const CODE_RE = /^[a-z][a-z0-9-]{2,31}$/;
-
-async function guard() {
-  const session = await getSession();
-  if (!session) return { session: null, error: "登录已失效，请重新登录" as const };
-  if (!session.permissions.includes("system")) {
-    return { session: null, error: "没有系统管理权限" as const };
-  }
-  return { session, error: null };
-}
 
 export type SaveWorkflowInput = {
   code: string;
@@ -31,7 +23,7 @@ export type SaveWorkflowInput = {
 
 /** 新建或修改流程定义；修改时版本号自增 */
 export async function saveWorkflowAction(input: SaveWorkflowInput, id?: string): Promise<WorkflowResult> {
-  const check = await guard();
+  const check = await requireSystemAdmin();
   if (!check.session) return { ok: false, error: check.error };
 
   const code = input.code.trim().toLowerCase();
@@ -109,15 +101,12 @@ export type WorkflowImportResult = JsonImportResult;
  * 一律以草稿创建，编码冲突时自动加后缀，避免覆盖现有流程。
  */
 export async function importWorkflowAction(text: string): Promise<WorkflowImportResult> {
-  const check = await guard();
+  const check = await requireSystemAdmin();
   if (!check.session) return { ok: false, error: check.error };
 
-  let payload: unknown;
-  try {
-    payload = JSON.parse(text);
-  } catch {
-    return { ok: false, error: "不是合法的 JSON" };
-  }
+  const parsedJson = parseJsonText(text);
+  if (!parsedJson.ok) return { ok: false, error: "不是合法的 JSON" };
+  const payload = parsedJson.value;
 
   const data = payload as {
     code?: unknown;
@@ -180,7 +169,7 @@ export async function importWorkflowAction(text: string): Promise<WorkflowImport
 
 /** 发布或退回草稿；未发布的流程不能被事项引用 */
 export async function setWorkflowStatusAction(id: string, status: "DRAFT" | "PUBLISHED"): Promise<WorkflowResult> {
-  const check = await guard();
+  const check = await requireSystemAdmin();
   if (!check.session) return { ok: false, error: check.error };
 
   const existing = await prisma.workflowDefinition.findFirst({
@@ -206,7 +195,7 @@ export async function setWorkflowStatusAction(id: string, status: "DRAFT" | "PUB
 
 /** 删除流程；已有实例的流程不允许删除，避免历史记录断链 */
 export async function deleteWorkflowAction(id: string): Promise<WorkflowResult> {
-  const check = await guard();
+  const check = await requireSystemAdmin();
   if (!check.session) return { ok: false, error: check.error };
 
   const existing = await prisma.workflowDefinition.findFirst({

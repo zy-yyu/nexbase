@@ -1,5 +1,6 @@
 "use server";
 
+import { parseJsonText } from "@/lib/json/parse";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { uniqueCode } from "@/lib/code/unique";
@@ -86,12 +87,9 @@ export async function importFormAction(text: string): Promise<FormImportResult> 
   if (!session) return { ok: false, error: "登录已失效，请重新登录" };
   if (!session.permissions.includes("form")) return { ok: false, error: "没有表单管理权限" };
 
-  let payload: unknown;
-  try {
-    payload = JSON.parse(text);
-  } catch {
-    return { ok: false, error: "不是合法的 JSON" };
-  }
+  const parsedJson = parseJsonText(text);
+  if (!parsedJson.ok) return { ok: false, error: "不是合法的 JSON" };
+  const payload = parsedJson.value;
 
   const data = payload as { code?: unknown; name?: unknown; description?: unknown; schema?: unknown };
   if (typeof data.code !== "string" || typeof data.name !== "string") {

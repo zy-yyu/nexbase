@@ -1,25 +1,16 @@
 "use server";
 
+import { requireSystemAdmin } from "@/lib/auth/guards";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
-import { getSession } from "@/lib/auth/session";
 import { serviceItemInputSchema } from "@/lib/service/schema";
 import { recordAudit } from "@/lib/audit";
 
 export type ServiceItemResult = { ok: true } | { ok: false; error: string };
 
-async function assertSystemAdmin() {
-  const session = await getSession();
-  if (!session) return { session: null, error: "登录已失效，请重新登录" as const };
-  if (!session.permissions.includes("system")) {
-    return { session: null, error: "没有系统管理权限" as const };
-  }
-  return { session, error: null };
-}
-
 /** 新建或更新一个事项；id 为空表示新建 */
 export async function saveServiceItemAction(input: unknown, id?: string): Promise<ServiceItemResult> {
-  const guard = await assertSystemAdmin();
+  const guard = await requireSystemAdmin();
   if (!guard.session) return { ok: false, error: guard.error };
 
   const parsed = serviceItemInputSchema.safeParse(input);
@@ -91,7 +82,7 @@ export async function saveServiceItemAction(input: unknown, id?: string): Promis
 
 /** 启用或停用；停用后大厅不再展示，但历史流程不受影响 */
 export async function toggleServiceItemAction(id: string): Promise<ServiceItemResult> {
-  const guard = await assertSystemAdmin();
+  const guard = await requireSystemAdmin();
   if (!guard.session) return { ok: false, error: guard.error };
 
   const item = await prisma.serviceItem.findFirst({
@@ -122,7 +113,7 @@ export async function toggleServiceItemAction(id: string): Promise<ServiceItemRe
 
 /** 删除事项；仅限当前租户 */
 export async function deleteServiceItemAction(id: string): Promise<ServiceItemResult> {
-  const guard = await assertSystemAdmin();
+  const guard = await requireSystemAdmin();
   if (!guard.session) return { ok: false, error: guard.error };
 
   const item = await prisma.serviceItem.findFirst({
