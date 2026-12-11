@@ -53,14 +53,14 @@ export async function createTenantAction(formData: FormData): Promise<void> {
   const adminEmail = String(formData.get("adminEmail") ?? "").trim().toLowerCase();
   const adminName = String(formData.get("adminName") ?? "").trim();
 
-  if (!CODE_RE.test(code)) redirect("/console/platform/tenants?error=编码需为小写字母开头，3-32 位");
-  if (!name) redirect("/console/platform/tenants?error=名称不能为空");
+  if (!CODE_RE.test(code)) redirect(`/console/platform/tenants?error=${encodeURIComponent("编码需为小写字母开头，3-32 位")}`);
+  if (!name) redirect(`/console/platform/tenants?error=${encodeURIComponent("名称不能为空")}`);
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(adminEmail)) {
-    redirect("/console/platform/tenants?error=管理员邮箱格式不正确");
+    redirect(`/console/platform/tenants?error=${encodeURIComponent("管理员邮箱格式不正确")}`);
   }
 
   const exists = await prisma.tenant.findUnique({ where: { code }, select: { id: true } });
-  if (exists) redirect(`/console/platform/tenants?error=租户编码 ${code} 已存在`);
+  if (exists) redirect(`/console/platform/tenants?error=${encodeURIComponent(`租户编码 ${code} 已存在`)}`);
 
   const permissionRows = await prisma.permission.findMany({
     where: { code: { in: [...new Set(DEFAULT_ROLES.flatMap((role) => role.permissions))] } },
@@ -149,11 +149,11 @@ export async function toggleTenantAction(formData: FormData): Promise<void> {
   const nextStatus = String(formData.get("status") ?? "");
   if (!id || (nextStatus !== "ACTIVE" && nextStatus !== "SUSPENDED")) return;
   if (id === session.tenant.id) {
-    redirect("/console/platform/tenants?error=不能停用自己的租户");
+    redirect(`/console/platform/tenants?error=${encodeURIComponent("不能停用自己的租户")}`);
   }
 
   const tenant = await prisma.tenant.findUnique({ where: { id }, select: { code: true } });
-  if (!tenant) redirect("/console/platform/tenants?error=租户不存在");
+  if (!tenant) redirect(`/console/platform/tenants?error=${encodeURIComponent("租户不存在")}`);
 
   await prisma.tenant.update({ where: { id }, data: { status: nextStatus } });
 

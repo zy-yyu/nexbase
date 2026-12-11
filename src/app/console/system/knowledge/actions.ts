@@ -18,8 +18,8 @@ export async function saveKnowledgeDocumentAction(formData: FormData): Promise<v
   const category = String(formData.get("category") ?? "").trim();
   const content = String(formData.get("content") ?? "").trim();
 
-  if (!title) redirect(`${PATH}?error=标题不能为空`);
-  if (content.length < 20) redirect(`${PATH}?error=正文太短，至少 20 个字`);
+  if (!title) redirect(`${PATH}?error=${encodeURIComponent(`标题不能为空`)}`);
+  if (content.length < 20) redirect(`${PATH}?error=${encodeURIComponent(`正文太短，至少 20 个字`)}`);
 
   const chunks = chunkText(content);
   const chunkRows = chunks.map((text, index) => ({
@@ -73,7 +73,7 @@ export async function deleteKnowledgeDocumentAction(formData: FormData): Promise
     where: { id, tenantId: session.tenant.id },
     select: { id: true, title: true },
   });
-  if (!doc) redirect(`${PATH}?error=文档不存在`);
+  if (!doc) redirect(`${PATH}?error=${encodeURIComponent(`文档不存在`)}`);
 
   await prisma.knowledgeDocument.delete({ where: { id: doc.id } });
 
@@ -87,5 +87,5 @@ export async function deleteKnowledgeDocumentAction(formData: FormData): Promise
   });
 
   revalidatePath(PATH);
-  redirect(`${PATH}?ok=已删除《${doc.title}》`);
+  redirect(`${PATH}?ok=${encodeURIComponent(`已删除《${doc.title}》`)}`);
 }
