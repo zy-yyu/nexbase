@@ -1,3 +1,4 @@
+import { PAGE_SIZE, parsePage } from "@/lib/paging";
 import { formatDateTime } from "@/lib/format/date";
 import { STATUS_LABEL } from "@/lib/workflow/status";
 import type { Metadata } from "next";
@@ -13,7 +14,6 @@ export const metadata: Metadata = {
   title: "我的申请",
 };
 
-const PAGE_SIZE = 20;
 
 async function MyApplications({ page }: { page: number }) {
   const session = await requireSession();
@@ -109,7 +109,7 @@ export default async function MyApplicationsPage({
   searchParams: Promise<{ page?: string }>;
 }) {
   const params = await searchParams;
-  const page = Math.max(1, Number(params.page ?? "1") || 1);
+  const page = parsePage(params.page);
 
   return (
     <Suspense fallback={<div className="h-64 animate-pulse rounded-xl bg-line/40" />}>

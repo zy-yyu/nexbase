@@ -1,3 +1,4 @@
+import { PAGE_SIZE, parsePage } from "@/lib/paging";
 import { PageHeader } from "@/components/console/ui";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -17,7 +18,6 @@ const TYPE_LABEL: Record<string, string> = {
   INSTANCE_REJECTED: "驳回",
 };
 
-const PAGE_SIZE = 20;
 
 type Filters = { filter?: string; type?: string; page?: string };
 
@@ -35,7 +35,7 @@ function buildWhere(tenantId: string, userId: string, filters: Filters): Prisma.
 async function NotificationList({ filters }: { filters: Filters }) {
   const session = await requireSession();
   const where = buildWhere(session.tenant.id, session.user.id, filters);
-  const page = Math.max(1, Number(filters.page ?? "1") || 1);
+  const page = parsePage(filters.page);
 
   const [total, items, unreadTotal] = await Promise.all([
     prisma.notification.count({ where }),
