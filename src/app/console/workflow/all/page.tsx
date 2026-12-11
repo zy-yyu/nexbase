@@ -1,3 +1,4 @@
+import { PAGE_SIZE, parsePage } from "@/lib/paging";
 import { STATUS_LABEL } from "@/lib/workflow/status";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -11,7 +12,6 @@ export const metadata: Metadata = {
   title: "全部申请",
 };
 
-const PAGE_SIZE = 20;
 
 async function InstanceList({ page }: { page: number }) {
   const session = await requirePermission("workflow");
@@ -118,7 +118,7 @@ export default async function AllInstancesPage({
   searchParams: Promise<{ page?: string }>;
 }) {
   const params = await searchParams;
-  const page = Math.max(1, Number(params.page ?? "1") || 1);
+  const page = parsePage(params.page);
 
   return (
     <Suspense fallback={<ListSkeleton />}>

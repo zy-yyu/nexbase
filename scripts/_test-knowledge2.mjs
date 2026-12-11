@@ -1,0 +1,20 @@
+import { chromium } from "playwright-core";
+const base = "http://127.0.0.1:3244";
+const browser = await chromium.launch({ channel: "msedge", headless: true });
+const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
+await page.goto(base + "/login", { waitUntil: "domcontentloaded" });
+await page.fill("#email", "admin@demo.edu");
+await page.fill("#password", "Admin@123");
+await page.click("button:has-text('登录')");
+await page.waitForURL("**/console", { timeout: 30000 });
+
+await page.goto(base + "/console/assistant", { waitUntil: "domcontentloaded" });
+await page.waitForTimeout(600);
+const box = page.locator('input[aria-label="提问"], input[placeholder^="例如"]').first();
+await box.fill("实验室设备借用要提前多久申请？");
+await page.click('button:has-text("提问")').catch(() => box.press("Enter"));
+await page.waitForTimeout(5000);
+const answer = (await page.locator("#main-content").innerText()).replace(/\s+/g, " ");
+console.log("回答片段:", answer.slice(0, 160));
+console.log("提到两天:", /两天|2 天/.test(answer), "｜引用实验室文档:", answer.includes("实验室设备借用须知"));
+await browser.close();

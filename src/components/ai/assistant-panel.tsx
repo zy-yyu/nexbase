@@ -39,6 +39,7 @@ export function AssistantPanel() {
             onKeyDown={(event) => {
               if (event.key === "Enter") ask(question);
             }}
+            aria-label="提问"
             placeholder="例如：办在读证明要多久？"
             className="flex-1 rounded-lg border border-line bg-white px-3.5 py-2.5 text-sm outline-none transition-colors focus:border-brand focus:ring-4 focus:ring-brand/10"
           />

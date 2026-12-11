@@ -26,6 +26,7 @@ const suites = [
   ["无障碍", "e2e-a11y.mjs", [base]],
   ["设计器", "e2e-designer.mjs", [base]],
   ["多租户", "e2e-tenants.mjs", [base]],
+  ["知识库", "e2e-knowledge.mjs", [base]],
   ["手机端", "e2e-mobile-sweep.mjs", [base]],
   ["数据自检", "e2e-integrity.mjs", [base]],
 ];

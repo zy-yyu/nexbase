@@ -1,3 +1,4 @@
+import { PAGE_SIZE, parsePage } from "@/lib/paging";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -14,7 +15,6 @@ export const metadata: Metadata = {
   title: "用户管理",
 };
 
-const PAGE_SIZE = 20;
 
 type Filters = { q?: string; status?: string; page?: string };
 
@@ -46,7 +46,7 @@ async function UserList({ filters }: { filters: Filters }) {
   const allowedUserIds = await scopedUserIds(session);
   const where = buildWhere(tenantId, filters, allowedUserIds);
 
-  const page = Math.max(1, Number(filters.page ?? "1") || 1);
+  const page = parsePage(filters.page);
 
   const [total, users] = await Promise.all([
     prisma.user.count({ where }),

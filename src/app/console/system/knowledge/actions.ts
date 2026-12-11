@@ -1,0 +1,77 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { prisma } from "@/lib/db";
+import { requirePermission } from "@/lib/auth/session";
+import { recordAudit } from "@/lib/audit";
+import { chunkText } from "@/lib/ai/chunker";
+
+const PATH = "/console/system/knowledge";
+
+/** 入库：正文切片后与文档一起写入，检索用的就是这些切片 */
+export async function createKnowledgeDocumentAction(formData: FormData): Promise<void> {
+  const session = await requirePermission("system");
+
+  const title = String(formData.get("title") ?? "").trim();
+  const category = String(formData.get("category") ?? "").trim();
+  const content = String(formData.get("content") ?? "").trim();
+
+  if (!title) redirect(`${PATH}?error=标题不能为空`);
+  if (content.length < 20) redirect(`${PATH}?error=正文太短，至少 20 个字`);
+
+  const chunks = chunkText(content);
+  const doc = await prisma.knowledgeDocument.create({
+    data: {
+      tenantId: session.tenant.id,
+      title,
+      category: category || null,
+      content,
+      chunks: {
+        create: chunks.map((text, index) => ({
+          tenantId: session.tenant.id,
+          seq: index,
+          content: text,
+        })),
+      },
+    },
+    select: { id: true, _count: { select: { chunks: true } } },
+  });
+
+  await recordAudit({
+    tenantId: session.tenant.id,
+    userId: session.user.id,
+    action: "KNOWLEDGE_SAVE",
+    resource: "knowledge",
+    resourceId: doc.id,
+    detail: { title, chunks: doc._count.chunks },
+  });
+
+  revalidatePath(PATH);
+  redirect(`${PATH}?ok=${encodeURIComponent(`《${title}》已入库，切成 ${doc._count.chunks} 段`)}`);
+}
+
+export async function deleteKnowledgeDocumentAction(formData: FormData): Promise<void> {
+  const session = await requirePermission("system");
+  const id = String(formData.get("id") ?? "");
+
+  const doc = await prisma.knowledgeDocument.findFirst({
+    where: { id, tenantId: session.tenant.id },
+    select: { id: true, title: true },
+  });
+  if (!doc) redirect(`${PATH}?error=文档不存在`);
+
+  await prisma.knowledgeDocument.delete({ where: { id: doc.id } });
+
+  await recordAudit({
+    tenantId: session.tenant.id,
+    userId: session.user.id,
+    action: "KNOWLEDGE_DELETE",
+    resource: "knowledge",
+    resourceId: doc.id,
+    detail: { title: doc.title },
+  });
+
+  revalidatePath(PATH);
+  redirect(`${PATH}?ok=已删除《${doc.title}》`);
+}
