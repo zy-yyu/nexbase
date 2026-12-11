@@ -3,15 +3,13 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireSession } from "@/lib/auth/session";
-import { PageHeader } from "@/components/console/ui";
+import { PageHeader, fieldClass as inputClass } from "@/components/console/ui";
 import { createTenantAction, toggleTenantAction } from "./actions";
 
 export const metadata: Metadata = {
   title: "租户管理",
 };
 
-const inputClass =
-  "w-full rounded-lg border border-line bg-white px-3 py-2 text-sm outline-none transition-colors focus:border-brand focus:ring-4 focus:ring-brand/10";
 
 type Query = {
   error?: string;

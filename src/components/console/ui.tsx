@@ -7,6 +7,10 @@ export const inputClass =
 
 export const labelClass = "mb-1.5 block text-xs font-medium text-muted";
 
+/** 表单里的整行输入框：占满一行、白底、聚焦时有一圈柔和光晕 */
+export const fieldClass =
+  "w-full rounded-lg border border-line bg-background px-3 py-2 text-sm outline-none transition-colors focus:border-brand focus:ring-4 focus:ring-brand/10";
+
 /** 页面标题区：标题 + 说明 + 右侧操作 */
 export function PageHeader({
   title,

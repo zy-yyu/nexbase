@@ -4,15 +4,13 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/auth/session";
-import { PageHeader } from "@/components/console/ui";
+import { PageHeader, fieldClass as inputClass } from "@/components/console/ui";
 import { deleteDictionaryAction, saveDictionaryItemsAction } from "../actions";
 
 export const metadata: Metadata = {
   title: "编辑字典",
 };
 
-const inputClass =
-  "w-full rounded-lg border border-line bg-white px-3 py-2 text-sm outline-none transition-colors focus:border-brand focus:ring-4 focus:ring-brand/10";
 
 async function DictionaryEditor({
   id,
